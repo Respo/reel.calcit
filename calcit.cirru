@@ -315,6 +315,7 @@
           :schema $ quote $ Fn (Map Tag Field)
             -> $ List Task
             :generics Field
+            :open :decode
         'updater $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn updater (store op op-id op-time)
             match op
@@ -443,7 +444,7 @@
                     respo.core/create-keyed-element :div ({}) (reel.util/map-indexed-dynamic params render-action-item)
                 <> $ str action
           :examples $ []
-          :schema $ quote $ Fn T (-> respo.schema/Component) (:generics T)
+          :schema $ quote $ Fn T (-> respo.schema/Component) (:generics T) (:open :reflect)
         'comp-record-item $ %{} 'CodeEntry
           :doc "|接收展示入口已校验的历史 List；只在开放 action 的展示出口将缺失首项编码为原 nil。"
           :code $ quote $ defcomp comp-record-item (record pointed? idx on-control)
@@ -651,7 +652,7 @@
                   :on-click $ fn (e d!) (tab-echo! item)
                 <> $ str $ type-of item
           :examples $ []
-          :schema $ quote $ Fn Number T (-> respo.schema/ChildPair) (:generics T)
+          :schema $ quote $ Fn Number T (-> respo.schema/ChildPair) (:generics T) (:open :reflect)
         'shallow-data? $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn shallow-data? (item)
             or (literal? item)
@@ -951,7 +952,7 @@
                 , |:reel/
               , false
           :examples $ []
-          :schema $ quote $ Fn T (-> Bool) (:generics T)
+          :schema $ quote $ Fn T (-> Bool) (:generics T) (:open :reflect)
           :tests $ [] $ %{} 'TestEntry (:name |classifies-reel-control-ops)
             :code $ quote $ do
               assert= true $ reel-control-op? $ :: :reel/toggle
@@ -1119,8 +1120,12 @@
                 assert= 1 $ count records
                 assert= 3 $ count record
                 assert= 5 $ .unwrap $ first record
-                assert= true $ string? $ .unwrap (nth record 1)
-                assert= true $ number? $ .unwrap (nth record 2)
+                assert= true $ result:ok? $ try-decode-map-as
+                  .unwrap $ nth record 1
+                  , 'String
+                assert= true $ result:ok? $ try-decode-map-as
+                  .unwrap $ nth record 2
+                  , 'Number
                 assert= |base $ reel.schema/require-field source :store
                 assert= ([]) (reel.schema/require-field source :records)
                 assert= |base $ reel.schema/require-field stopped-updated :store
@@ -1205,8 +1210,7 @@
                 assert= |next $ reel.schema/require-field refreshed :store
                 assert= None $ get source :base
                 assert= None $ get source :store
-                assert= (struct-definition nominal)
-                  if (struct? refreshed-nominal) (struct-definition refreshed-nominal) None
+                assert= true $ struct-match refreshed-nominal (LegacyRefresh _ true) (_ _ false)
                 assert= |next $ reel.schema/require-field refreshed-nominal :base
                 assert= |next $ reel.schema/require-field refreshed-nominal :store
                 assert= |base $ reel.schema/require-field nominal :base
@@ -1302,6 +1306,7 @@
           :schema $ quote $ Fn Input Tag
             -> $ Option Dynamic
             :generics Input
+            :open :decode
           :tests $ []
             %{} 'TestEntry (:name |legacy-map-keeps-mixed-key-boundary)
               :code $ quote $ let
@@ -1376,7 +1381,7 @@
                 not $ or (nil? value)
                   result:ok? $ try-decode-map-as value Unit
           :examples $ []
-          :schema $ quote $ Fn Value (-> Bool) (:generics Value)
+          :schema $ quote $ Fn Value (-> Bool) (:generics Value) (:open :reflect)
           :tests $ [] $ %{} 'TestEntry (:name |legacy-values)
             :code $ quote $ do
               assert= false $ legacy-truthy? nil
@@ -2210,6 +2215,7 @@
           :schema $ quote $ Fn Input Key Callback
             -> $ Map Dynamic Dynamic
             :generics Input Key Callback
+            :open :decode
           :tests $ [] $ %{} 'TestEntry (:name |absence-migration-map-update-boundary)
             :code $ quote $ let
                 calls $ ref 0

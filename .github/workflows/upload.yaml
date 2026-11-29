@@ -71,7 +71,7 @@ jobs:
       uses: actions/checkout@v7.0.1
       with:
         repository: calcit-lang/respo-calcit-workflow
-        ref: 0.0.8
+        ref: 0.0.9
         path: .calcit/workflow-consumer
         persist-credentials: false
 
