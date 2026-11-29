@@ -2,9 +2,11 @@
 
 Reel 为 Respo 应用记录操作、回溯状态，并在热更新后重放历史。新应用推荐 typed API，旧 Map API 保留。Demo：<http://repo.respo-mvc.org/reel.calcit/>。
 
-## 0.51.0 迁移候选
+## 0.11.13 候选：对齐正式依赖
 
-源码构建需要 Calcit / `@calcit/procs` 0.51.0，继续使用 Respo 0.20.1 和 JS-FFI 0.2.26。保持现有运行时的开放数据边界和行为；Respo 更新后需要同步升级依赖图。
+源码构建需要 Calcit / `@calcit/procs` 0.51.0、Respo 0.20.2 和 JS-FFI 0.2.27。保持现有运行时的开放数据边界和行为；正式 tag 发布后请同步依赖图并重新生成 JS。
+
+0.11.12 配对 Respo 0.20.1 和 JS-FFI 0.2.26。
 
 ## 0.11.11：Calcit 0.47.1
 
