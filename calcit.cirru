@@ -2159,7 +2159,8 @@
                   fn (window)
                     let
                         document window.:document
-                      respo.dom/set-inner-html! (unsafe-coerce document.:body 'respo.dom/DomElement)
+                      browser/element-set-inner-html!
+                        .unwrap $ js-nullish->option document.:body
                         str |<pre> (santinize-html-text content) |</pre>
                     , &unit
               :edn $ let
@@ -2169,7 +2170,8 @@
                   fn (window)
                     let
                         document window.:document
-                      respo.dom/set-inner-html! (unsafe-coerce document.:body 'respo.dom/DomElement)
+                      browser/element-set-inner-html!
+                        .unwrap $ js-nullish->option document.:body
                         str |<pre> (santinize-html-text content) |</pre>
                     , &unit
               _ $ let
