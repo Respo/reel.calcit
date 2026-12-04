@@ -4,7 +4,7 @@ Reel 为 Respo 应用记录操作、回溯状态，并在热更新后重放历�
 
 ## 0.11.18 候选：Calcit 0.58.2
 
-源码构建需要 Calcit / `@calcit/procs` 0.58.2、正式 Respo 0.20.7 和 JS-FFI 0.2.34。typed 和旧 Map 接口保持；正式 tag 发布后请同步依赖并重新生成 JS。 键盘快捷键的大写转换使用受检 `js-string`，保留原 UTF-16 字符编码行为；`charCodeAt` 宿主调用仍有一处强转，见 [Calcit #3175](https://github.com/calcit-lang/calcit/issues/3175)。
+源码构建需要 Calcit / `@calcit/procs` 0.58.2、正式 Respo 0.20.7 和 JS-FFI 0.2.34。typed 和旧 Map 接口保持；正式 tag 发布后请同步依赖、重新安装并重新生成 JS。 键盘快捷键的大写转换使用受检 `js-string`，保留原 UTF-16 字符编码行为；`charCodeAt` 宿主调用仍有一处强转，见 [Calcit #3175](https://github.com/calcit-lang/calcit/issues/3175)。
 
 ## 0.11.17 候选：Calcit 0.57.0
 
