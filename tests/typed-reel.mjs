@@ -7,7 +7,7 @@ import { main_$x_ } from "../test-js-out/reel.test-typed.mjs";
 import { Control, new_reel, record_op, recall, resume, reset_reel, refresh, toggle_display, merge_reel, step, remove_current, decode_control, apply_control } from "../test-js-out/reel.typed.mjs";
 import { to_js_data, parse_cirru_edn, option_$o_unwrap, option_$o_none_$q_, listToArray, pairs_map, turn_tag, assoc, to_tag } from "../test-js-out/calcit.core.mjs";
 import { view_data } from "../test-js-out/reel.typed-compat.mjs";
-import { map_indexed_dynamic } from "../test-js-out/reel.util.mjs";
+import { keyboard_code, map_indexed_dynamic } from "../test-js-out/reel.util.mjs";
 import { comp_controlled_reel, comp_typed_reel } from "../test-js-out/reel.comp.reel.mjs";
 import { with_memo_frame } from "../test-js-out/respo.memo.mjs";
 import { make_string } from "../test-js-out/respo.render.html.mjs";
@@ -277,3 +277,8 @@ for (const label of ["Merge", "5", "Remove"]) {
 }
 assert.deepEqual(typedReceived.map(value => to_js_data(value)), [["merge"], ["recall", 1], ["remove", 1]]);
 assert.ok(typedReceived.every(value => value.enumPrototype === Control));
+
+// Preserve JavaScript charCodeAt semantics at the keyboard boundary.
+for (const text of ["a", "ß", "é", "🐈", "", "ab"]) {
+  assert.ok(Object.is(keyboard_code(text), text.toUpperCase().charCodeAt(0)));
+}
