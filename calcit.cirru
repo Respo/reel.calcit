@@ -2082,8 +2082,9 @@
         'keyboard-code $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn keyboard-code (keyboard)
             let
-                text $ unsafe-coerce keyboard BrowserStringHost
-                upper $ unsafe-coerce (.!toUpperCase text) BrowserStringHost
+                upper $ unsafe-coerce
+                  .to-upper-case $ js-string keyboard
+                  , BrowserStringHost
               decode-map-as (.!charCodeAt upper 0) 'Number
           :examples $ []
           :schema $ quote $ Fn String (-> Number) (:features :js-ffi)
