@@ -185,7 +185,7 @@
           :examples $ []
           :schema $ quote $ Fn (-> respo.dom/DomElement) (:features :js-ffi)
         'main! $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn main! () (load-console-formatter!) (render-app!)
+          :code $ quote $ defn main! () (calcit.js/load-console-formatter!) (render-app!)
             add-watch! *reel :changes $ fn (reel prev)
               hint-fn $ Fn
                 typed/State reel.app.updater/Op $ Map Tag Dynamic
@@ -2154,7 +2154,7 @@
           :code $ quote $ defn tab-echo! (data format)
             match (format .unwrap-or :viewer)
               :json $ let
-                  content $ js-ffi.contract/expect-string |JSON.stringify $ js/JSON.stringify (to-js-data data) js/undefined 2
+                  content $ js-ffi.contract/expect-string |JSON.stringify $ js/JSON.stringify (calcit.js/to-js-data data) js/undefined 2
                 (browser/window-open |about:blank) .fold
                   fn () &unit
                   fn (window)
