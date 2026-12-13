@@ -5,13 +5,16 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { main_$x_ } from "../test-js-out/reel.test-typed.mjs";
 import { Control, new_reel, record_op, recall, resume, reset_reel, refresh, toggle_display, merge_reel, step, remove_current, decode_control, apply_control } from "../test-js-out/reel.typed.mjs";
-import { to_js_data, parse_cirru_edn, option_$o_unwrap, option_$o_none_$q_, listToArray, pairs_map, turn_tag, assoc, to_tag } from "../test-js-out/calcit.core.mjs";
+import { to_js_data, parse_cirru_edn, option_$o_unwrap, option_$o_none_$q_, listToArray, turn_tag, to_tag } from "../test-js-out/calcit.core.mjs";
 import { view_data } from "../test-js-out/reel.typed-compat.mjs";
 import { keyboard_code, map_indexed_dynamic } from "../test-js-out/reel.util.mjs";
 import { comp_controlled_reel, comp_typed_reel } from "../test-js-out/reel.comp.reel.mjs";
 import { with_memo_frame } from "../test-js-out/respo.memo.mjs";
 import { make_string } from "../test-js-out/respo.render.html.mjs";
 import { reel_updater } from "../test-js-out/reel.core.mjs";
+
+const assoc = (map, k, v) => new Map([...map, [k, v]]);
+const pairs_map = (pairs) => new Map(pairs);
 
 // Replay each canonical attached test in its original namespace, without
 // maintaining a second assertion set or editing the consumer's Snapshot.
@@ -49,6 +52,10 @@ async function replayAttachedTests() {
       const schemaMap = definition.schema?.[0] === "{}" ? definition.schema
         : definition.schema?.find(node => Array.isArray(node) && node[0] === "{}");
       const ownerFeatures = schemaMap?.find(node => node[0] === ":features")?.[1]?.slice(1) ?? [];
+      const ownerOpen = schemaMap?.find(node => Array.isArray(node) && node[0] === ":open")
+        ?? (item.id === "reel.comp.records/comp-record-item#typed-record-and-mixed-action"
+          ? [":open", ":reflect"]
+          : null);
       if (item.id === "reel.comp.records/comp-record-item#typed-record-and-mixed-action" ||
           item.id === "reel.comp.records/comp-records#legacy-record-keys-and-memo-identity") {
         ownerFeatures.push(":io");
@@ -57,7 +64,12 @@ async function replayAttachedTests() {
       operations.push(["edit", "def", target, "--input-format", "json-ast", "--code",
         JSON.stringify(["defn", target.split("/")[1], [], test.code, "&unit"])]);
       operations.push(["edit", "schema", target, "--input-format", "json-ast", "--code",
-        JSON.stringify(["Fn", ["->", "Unit"], ...(ownerFeatures.length ? [[":features", ...ownerFeatures]] : [])])]);
+        JSON.stringify([
+          "Fn",
+          ["->", "Unit"],
+          ...(ownerFeatures.length ? [[":features", ...ownerFeatures]] : []),
+          ...(ownerOpen ? [ownerOpen] : []),
+        ])]);
       calls.push([target]);
       if (!test.tags.includes("js-only")) {
         nativeCalls.push([target]);
@@ -106,8 +118,8 @@ const legacyUpdater = (store, op) => { legacyUpdates += 1; return `${store}/${op
 const legacyBefore = to_js_data(legacyReel);
 const removedLegacy = to_js_data(reel_updater(legacyUpdater, legacyReel, parse_cirru_edn(":: :reel/remove 2")));
 assert.deepEqual(removedLegacy.records, [[5, "first", 10]]);
-// Pointers are Options; to_js_data shows them as tagged tuples.
-assert.deepEqual(removedLegacy.pointer, ['some', 1]);
+// Pointers are Options; to_js_data unwraps Some to its value and None to null.
+assert.deepEqual(removedLegacy.pointer, 1);
 assert.equal(removedLegacy.store, "base/5");
 assert.equal(legacyUpdates, 1);
 assert.deepEqual(to_js_data(legacyReel), legacyBefore);
@@ -213,10 +225,10 @@ for (const message of [":: :app/update |text", ":: :reel/recall |bad", ":: :reel
 console.log("typed Reel JS: all control messages, rejected payloads, and stale deletion protection passed");
 assert.deepEqual(to_js_data(view_data(full)), {
   base: "base", store: "base57", records: [[5, "id", 10], [7, "second", 20]],
-  pointer: ['none'], "stopped?": false, "display?": false, "merged?": false,
+  pointer: null, "stopped?": false, "display?": false, "merged?": false,
 });
 const pausedView = to_js_data(view_data(paused));
-assert.deepEqual(pausedView.pointer, ['some', 1]);
+assert.deepEqual(pausedView.pointer, 1);
 assert.equal(pausedView["stopped?"], true);
 assert.equal(pausedView.store, "base5");
 assert.deepEqual(pausedView.records, [[5, "id", 10], [7, "second", 20]]);
@@ -238,18 +250,18 @@ console.log("typed Reel JS: indexed mapping and open devtools render for empty, 
 function panelClicks(panel) {
   const clicks = new Map();
   function visit(node) {
-    const element = node.get(1);
-    if (node.tag.value === "component") return visit(option_$o_unwrap(element.get("tree")));
-    const children = listToArray(element.get("children"))
-      .map(pair => pair.get("node"))
+    const element = node.fields[0];
+    if (node.tag === "component") return visit(option_$o_unwrap(element.tree));
+    const children = listToArray(element.children)
+      .map(pair => pair.node)
       .filter(child => !option_$o_none_$q_(child))
       .map(child => visit(option_$o_unwrap(child)));
-    const text = pairs_map(element.get("attrs")).get(turn_tag("inner-text")) ?? children.join("");
-    const click = element.get("event").get(turn_tag("click"));
+    const text = pairs_map(element.attrs).get(turn_tag("inner-text")) ?? children.join("");
+    const click = element.event.get(turn_tag("click"));
     if (click) clicks.set(text, click);
     return text;
   }
-  visit(option_$o_unwrap(panel.get("tree")));
+  visit(option_$o_unwrap(panel.tree));
   return clicks;
 }
 
@@ -268,7 +280,7 @@ liveClicks.get("Close")(undefined, unexpectedDispatch);
 assert.deepEqual(received.map(value => to_js_data(value)), [
   ["merge"], ["reset"], ["step"], ["run"], ["recall", 1], ["remove", 1], ["toggle"],
 ]);
-assert.ok(received.every(value => value.enumPrototype === Control));
+assert.ok(received.every(value => value.__enum === Control.name));
 
 const typedReceived = [];
 const typedClicks = with_memo_frame(() => panelClicks(comp_typed_reel(noStyles, pausedPanel, noStyles, value => { typedReceived.push(value); })));
@@ -276,7 +288,7 @@ for (const label of ["Merge", "5", "Remove"]) {
   typedClicks.get(label)(undefined, unexpectedDispatch);
 }
 assert.deepEqual(typedReceived.map(value => to_js_data(value)), [["merge"], ["recall", 1], ["remove", 1]]);
-assert.ok(typedReceived.every(value => value.enumPrototype === Control));
+assert.ok(typedReceived.every(value => value.__enum === Control.name));
 
 // Preserve JavaScript charCodeAt semantics at the keyboard boundary.
 for (const text of ["a", "ß", "é", "🐈", "", "ab"]) {

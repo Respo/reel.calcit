@@ -393,14 +393,16 @@
             %{} 'TestEntry
               :name |demo-task-operations-preserve-id-order-and-input
               :code $ quote $ let
-                  initial-store $ {}
-                    :states $ {}
-                    :tasks $ []
-                  added $ updater initial-store (:: :task/add "|合成🐈") |id-031 100
-                  second $ updater added (:: :task/add "|第二项") |id-032 101
-                  toggled $ updater second (:: :task/toggle |id-031) |toggle 102
-                  edited $ updater toggled (:: :task/edit |id-031 "|已编辑🐈") |edit 103
-                  removed $ updater edited (:: :task/remove |id-031) |remove 104
+                  initial-store $ decode-map-as
+                    {}
+                      :states $ {}
+                      :tasks $ []
+                    Map Tag reel.app.updater/DemoStoreField
+                  added $ updater initial-store (Op :task/add "|合成🐈") |id-031 100
+                  second $ updater added (Op :task/add "|第二项") |id-032 101
+                  toggled $ updater second (Op :task/toggle |id-031) |toggle 102
+                  edited $ updater toggled (Op :task/edit |id-031 "|已编辑🐈") |edit 103
+                  removed $ updater edited (Op :task/remove |id-031) |remove 104
                 assert=
                   [] $ Task :id |id-031 :text "|合成🐈" :done? false
                   read-tasks added
@@ -419,9 +421,8 @@
                       :states $ {}
                       :tasks $ []
                     Map Tag reel.app.updater/DemoStoreField
-                  initial-reel $ decode-map-as
-                    .to-map $ reel.typed/new-reel initial-store
-                    reel.typed/State reel.app.updater/Op $ Map Tag reel.app.updater/DemoStoreField
+                  initial-reel $ assert-type (reel.typed/new-reel initial-store)
+                    reel.typed/State Op $ Map Tag DemoStoreField
                   added $ reel.typed/record-op updater initial-reel (reel.app.updater/Op :task/add "|原文") |stable-031 100
                   edited $ reel.typed/record-op updater added (reel.app.updater/Op :task/edit |stable-031 "|改写🐈") |edit-031 101
                   paused $ reel.typed/recall updater edited 0
@@ -442,16 +443,34 @@
               :tags $ #{} :unit
             %{} 'TestEntry (:name |demo-string-state-preserves-cursor)
               :code $ quote $ let
-                  initial $ {}
-                    :states $ {}
-                    :tasks $ []
+                  initial $ decode-map-as
+                    {}
+                      :states $ {}
+                      :tasks $ []
+                    Map Tag reel.app.updater/DemoStoreField
                   cursor $ decode-map-as ([] :form |entry 2) (List respo.schema/CoordKey)
                   edited $ updater initial (Op :states cursor "|合成输入🐈") |edit 100
                   cleared $ updater edited (Op :states cursor |) |clear 101
-                assert= (Result :ok "|合成输入🐈")
-                  get-in edited $ [] :states :form |entry 2 :data
-                assert= (Result :ok |)
-                  get-in cleared $ [] :states :form |entry 2 :data
+                  read-cursor-data $ fn (store)
+                    hint-fn $ Fn (Map Tag DemoStoreField) (-> String)
+                    let
+                        states $ decode-map-as
+                          .unwrap $ get store :states
+                          Map respo.schema/CoordKey StateTree
+                        form-branch $ decode-map-as
+                          .unwrap $ get states :form
+                          Map respo.schema/CoordKey StateTree
+                        entry-branch $ decode-map-as
+                          .unwrap $ get form-branch |entry
+                          Map respo.schema/CoordKey StateTree
+                        leaf $ decode-map-as
+                          .unwrap $ get entry-branch 2
+                          Map respo.schema/CoordKey StateTree
+                      decode-map-as
+                        .unwrap $ get leaf :data
+                        , String
+                assert= "|合成输入🐈" $ read-cursor-data edited
+                assert= | $ read-cursor-data cleared
               :tags $ #{} :regression :unit
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns reel.app.updater
@@ -467,7 +486,7 @@
           :schema $ quote UnionDef
         'EnumTupleHost $ %{} 'CodeEntry (:doc |)
           :code $ quote $ deftrait EnumTupleHost
-            .get $ Fn Number $ -> respo.schema/StateValue
+            .-fields $ List respo.schema/StateValue
           :examples $ []
           :ffi $ {} (:backend :js) (:kind :external-object) (:target :browser)
           :schema $ quote Trait
@@ -568,7 +587,7 @@
                     (:element value) value
                     _ $ raise |Expected-record-element
                 rows $ fn (records)
-                  hint-fn $ Fn (List Dynamic)
+                  hint-fn $ Fn (List respo.schema/StateValue)
                     -> $ List respo.schema/ChildPair
                   let
                       view $ comp-records records None ignore-control
@@ -582,7 +601,12 @@
                     .unwrap $ :node pair
                     (:component value) value
                     _ $ raise |Expected-record-component
-                records $ [] ([] false) ([] 0) ([] |) ([] nil |nil-id 8) ([] :op |id 7)
+                records $ []
+                  respo.schema/state-value $ [] false
+                  respo.schema/state-value $ [] 0
+                  respo.schema/state-value $ [] |
+                  respo.schema/state-value $ [] nil |nil-id 8
+                  respo.schema/state-value $ [] :op |id 7
               respo.core/clear-cache!
               respo.memo/begin-memo-frame!
               let
@@ -591,8 +615,7 @@
                   empty-first $ memo-comp-by nil comp-record-item ([]) false 1 ignore-control
                   empty-next $ memo-comp-by nil comp-record-item ([]) false 1 ignore-control
                 assert=
-                  map ([] :base false 0 | 8 7)
-                    fn (key) (respo.memo/data-key key)
+                  [] (respo.memo/data-key :base) (respo.memo/data-key false) (respo.memo/data-key 0) (respo.memo/data-key |) (respo.memo/data-key 8) (respo.memo/data-key 7)
                   map first-rows $ fn (pair)
                     hint-fn $ Fn respo.schema/ChildPair $ -> Dynamic
                     :key pair
@@ -628,20 +651,22 @@
               assert= :rejected $ try
                 do
                   respo.memo/with-memo-frame $ fn () $ comp-records
-                    [] $ []
+                    [] $ respo.schema/state-value $ []
                     , None ignore-control
                   , :accepted
                 fn (error) :rejected
               assert= :rejected $ try
                 do
                   respo.memo/with-memo-frame $ fn () $ comp-records
-                    [] $ [] nil
+                    [] $ respo.schema/state-value $ [] nil
                     , None ignore-control
                   , :accepted
                 fn (error) :rejected
               assert= :rejected $ try
                 do
-                  respo.memo/with-memo-frame $ fn () $ comp-records ([] 42) None ignore-control
+                  respo.memo/with-memo-frame $ fn () $ comp-records
+                    [] $ respo.schema/state-value 42
+                    , None ignore-control
                   , :accepted
                 fn (error) :rejected
             :tags $ #{} :js-only :legacy-boundary :unit
@@ -676,13 +701,9 @@
         'enum-params $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn enum-params (action)
             if (enum? action)
-              let
-                  host $ js-cast (unsafe-coerce action JsObject) EnumTupleHost
-                  len $ dec $ count action
-                map (range len)
-                  fn (idx)
-                    hint-fn $ Fn Number $ -> respo.schema/StateValue
-                    respo.schema/state-value $ .!get host $ inc idx
+              unsafe-coerce
+                .-fields $ unsafe-coerce action EnumTupleHost
+                List respo.schema/StateValue
               assert-type ([]) (List respo.schema/StateValue)
           :examples $ []
           :schema $ quote $ Fn T
@@ -1013,7 +1034,7 @@
                     reset! calls $ inc @calls
                     , store
                   reject $ fn (record-list)
-                    hint-fn $ Fn (List Dynamic) (-> Unit)
+                    hint-fn $ Fn (List T) (-> Unit) (:generics T)
                     assert= :rejected $ try
                       do (play-records |base record-list updater 1) :accepted
                       fn (error) :rejected
@@ -1257,7 +1278,7 @@
                 next-base $ if
                   reel.schema/legacy-truthy? $ reel.schema/field-or reel :merged? false
                   reel.schema/require-field reel :base
-                  , base
+                  respo.schema/state-value base
                 records $ reel.schema/records-of reel
               unsafe-coerce
                 -> reel (assoc :base next-base)
@@ -1265,9 +1286,9 @@
                     reel.schema/legacy-truthy? $ reel.schema/field-or reel :stopped? false
                     reel.util/unwrap-option $ reel.schema/pointer-of reel
                     count records
-                , Reel
+                , respo.schema/StateValue
           :examples $ []
-          :schema $ quote $ Fn Reel Base Updater (-> Reel) (:generics Reel Base Updater) (:features :erased-cache :js-ffi) (:open :decode)
+          :schema $ quote $ Fn Reel Base Updater (-> respo.schema/StateValue) (:generics Reel Base Updater) (:features :erased-cache :js-ffi) (:open :decode)
           :tests $ []
             %{} 'TestEntry (:name |legacy-refresh-checks-record-container)
               :code $ quote $ let
@@ -1313,19 +1334,22 @@
                     :merged? false
                     :stopped? false
                   refreshed $ refresh-reel source |next updater
+                  refreshed-map $ decode-map-as refreshed 'Map
                   LegacyRefresh $ defstruct LegacyRefresh (:base String) (:store String)
                     :records $ List Number
                     :merged? Bool
                     :stopped? Bool
                   nominal $ LegacyRefresh :base |base :store |base :records ([]) :merged? false :stopped? false
                   refreshed-nominal $ refresh-reel nominal |next updater
-                assert= (Some 1) (get refreshed |extra)
-                assert= (Some false) (get refreshed 42)
+                assert= (Some 1) (get refreshed-map |extra)
+                assert= (Some false) (get refreshed-map 42)
                 assert= |next $ reel.schema/require-field refreshed :base
                 assert= |next $ reel.schema/require-field refreshed :store
                 assert= None $ get source :base
                 assert= None $ get source :store
-                assert= true $ struct-match refreshed-nominal (LegacyRefresh _ true) (_ _ false)
+                assert=
+                  LegacyRefresh :base |next :store |next :records ([]) :merged? false :stopped? false
+                  , refreshed-nominal
                 assert= |next $ reel.schema/require-field refreshed-nominal :base
                 assert= |next $ reel.schema/require-field refreshed-nominal :store
                 assert= |base $ reel.schema/require-field nominal :base
@@ -1670,8 +1694,14 @@
         :code $ quote $ ns reel.style
           :require $ respo.css :refer $ defstyle
     'reel.test-typed $ %{} 'FileEntry
-      :defs $ {} $ 'main!
-        %{} 'CodeEntry (:doc |)
+      :defs $ {}
+        'js-test-roots! $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn js-test-roots! ()
+            respo.render.html/make-string $ respo.core/div $ {}
+            , reel.comp.reel/comp-typed-reel reel.core/reel-updater &unit
+          :examples $ []
+          :schema $ quote $ Fn (-> Unit) (:features :erased-cache :io :js-ffi :state)
+        'main! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn main! ()
             let
                 updater $ fn (store op id time)
@@ -2401,6 +2431,7 @@
             :code $ quote $ let
                 calls $ ref 0
                 record $ fn (value-option)
+                  hint-fn $ Fn (Option Dynamic) (-> Dynamic)
                   reset! calls $ inc @calls
                   match value-option
                     (:some value) value
