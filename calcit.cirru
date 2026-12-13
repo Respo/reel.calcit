@@ -25,10 +25,11 @@
                 comp-typed-reel (>> states :reel) reel ({}) on-control
           :examples $ []
           :schema $ quote $ Fn
-            reel.typed/State reel.app.updater/Op $ Map Tag Dynamic
+            reel.typed/State reel.app.updater/Op $ Map Tag reel.app.updater/DemoStoreField
             Fn reel.typed/Control (-> Unit) (:features :io :state)
             -> respo.schema/Component
             :features :state
+            :open :decode
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns reel.app.comp.container
           :require
@@ -50,11 +51,19 @@
                   Some $ {} $ :background-color (hsl 42 100 60)
                   , None
                 :on-click $ fn (e d!)
+                  hint-fn $ Fn respo.schema/RespoEvent
+                    Fn reel.app.updater/Op (-> Unit) (:features :io :state)
+                    -> Unit
+                    :features :io :state
                   d! $ reel.app.updater/Op :task/toggle $ :id task
               space-x 8
               input $ {} (:placeholder "|Content of task") (:class-name css/input)
                 :value $ :text task
                 :on-input $ fn (e d!)
+                  hint-fn $ Fn respo.schema/RespoEvent
+                    Fn reel.app.updater/Op (-> Unit) (:features :io :state)
+                    -> Unit
+                    :features :io :state
                   d! $ reel.app.updater/Op :task/edit (:id task) (event-value e)
               space-x 8
               button
@@ -64,6 +73,10 @@
                     :color :white
                     :border :none
                   :on-click $ fn (e d!)
+                    hint-fn $ Fn respo.schema/RespoEvent
+                      Fn reel.app.updater/Op (-> Unit) (:features :io :state)
+                      -> Unit
+                      :features :io :state
                     d! $ reel.app.updater/Op :task/remove $ :id task
                 <> |Remove
           :examples $ []
@@ -136,7 +149,7 @@
                   -> tasks $ map $ fn (task)
                     keyed-component (:id task) (comp-task task)
           :examples $ []
-          :schema $ quote $ Fn (Map Dynamic Dynamic) (List reel.app.updater/Task) (-> respo.schema/Component)
+          :schema $ quote $ Fn (Map Dynamic Dynamic) (List reel.app.updater/Task) (-> respo.schema/Component) (:open :decode)
         'css-container $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defstyle css-container
             {} $ |$0 $ {} (:padding 8) (:overflow :auto)
@@ -153,16 +166,16 @@
     'reel.app.main $ %{} 'FileEntry
       :defs $ {}
         '*reel $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defref *reel (typed/new-reel schema/store)
+          :code $ quote $ defref *reel (typed/new-reel reel.app.updater/initial-store)
           :examples $ []
           :schema $ quote $ Ref
-            typed/State reel.app.updater/Op $ Map Tag Dynamic
+            typed/State reel.app.updater/Op $ Map Tag reel.app.updater/DemoStoreField
         'apply-control-op $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn apply-control-op (op)
             match (reel.app.updater/decode-op op)
               (:some checked)
                 typed/record-op updater
-                  assert-type @*reel $ typed/State reel.app.updater/Op $ Map Tag Dynamic
+                  assert-type @*reel $ typed/State reel.app.updater/Op $ Map Tag reel.app.updater/DemoStoreField
                   , checked (generate-id!)
                     :timestamp $ host/date-now-snapshot
               (:none)
@@ -171,7 +184,7 @@
                   , @*reel
           :examples $ []
           :schema $ quote $ Fn reel.app.updater/Op
-            -> $ typed/State reel.app.updater/Op $ Map Tag Dynamic
+            -> $ typed/State reel.app.updater/Op $ Map Tag reel.app.updater/DemoStoreField
             :features :state
         'dispatch! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn dispatch! (op) (println |Dispatch! op)
@@ -188,8 +201,8 @@
           :code $ quote $ defn main! () (calcit.js/load-console-formatter!) (render-app!)
             add-watch! *reel :changes $ fn (reel prev)
               hint-fn $ Fn
-                typed/State reel.app.updater/Op $ Map Tag Dynamic
-                typed/State reel.app.updater/Op $ Map Tag Dynamic
+                typed/State reel.app.updater/Op $ Map Tag reel.app.updater/DemoStoreField
+                typed/State reel.app.updater/Op $ Map Tag reel.app.updater/DemoStoreField
                 -> Unit
               render-app!
               , &unit
@@ -198,7 +211,7 @@
                   hint-fn $ Fn $ -> Unit
                   println |Dispatch! $ :: :reel/toggle
                   reset! *reel $ typed/apply-control updater
-                    assert-type @*reel $ typed/State reel.app.updater/Op $ Map Tag Dynamic
+                    assert-type @*reel $ typed/State reel.app.updater/Op $ Map Tag reel.app.updater/DemoStoreField
                     typed/Control :toggle
                   , &unit
               listen-devtools-toggle! |k toggle!
@@ -214,7 +227,7 @@
           :doc "|Apply a devtools Control to the Reel state; comp-reel calls it instead of dispatching :reel/* events."
           :code $ quote $ defn on-control! (control) (println |Control! control)
             reset! *reel $ typed/apply-control updater
-              assert-type @*reel $ typed/State reel.app.updater/Op $ Map Tag Dynamic
+              assert-type @*reel $ typed/State reel.app.updater/Op $ Map Tag reel.app.updater/DemoStoreField
               , control
             , &unit
           :examples $ []
@@ -225,16 +238,16 @@
               do (remove-watch! *reel :changes) (clear-cache!)
                 add-watch! *reel :changes $ fn (reel prev)
                   hint-fn $ Fn
-                    typed/State reel.app.updater/Op $ Map Tag Dynamic
-                    typed/State reel.app.updater/Op $ Map Tag Dynamic
+                    typed/State reel.app.updater/Op $ Map Tag reel.app.updater/DemoStoreField
+                    typed/State reel.app.updater/Op $ Map Tag reel.app.updater/DemoStoreField
                     -> Unit
                   render-app!
                   , &unit
                 let
                     refreshed $ typed/refresh updater
-                      assert-type @*reel $ typed/State reel.app.updater/Op $ Map Tag Dynamic
-                      , schema/store
-                  reset! *reel $ assert-type refreshed $ typed/State reel.app.updater/Op (Map Tag Dynamic)
+                      assert-type @*reel $ typed/State reel.app.updater/Op $ Map Tag reel.app.updater/DemoStoreField
+                      , reel.app.updater/initial-store
+                  reset! *reel $ assert-type refreshed $ typed/State reel.app.updater/Op (Map Tag reel.app.updater/DemoStoreField)
                 hud! |ok~ |Ok
               hud! |error build-errors
             , &unit
@@ -244,7 +257,7 @@
           :code $ quote $ defn render-app! ()
             render-with! mount-target
               fn () $ comp-container
-                assert-type @*reel $ typed/State reel.app.updater/Op $ Map Tag Dynamic
+                assert-type @*reel $ typed/State reel.app.updater/Op $ Map Tag reel.app.updater/DemoStoreField
                 , on-control!
               , dispatch!
           :examples $ []
@@ -264,6 +277,9 @@
             respo.ffi.browser :as dom
     'reel.app.updater $ %{} 'FileEntry
       :defs $ {}
+        'DemoStoreField $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defunion DemoStoreField (List Task) (Map respo.schema/CoordKey StateTree)
+          :examples $ []
         'Op $ %{} 'CodeEntry
           :doc "|Dispatch operations for the demo app. The :states payload is the text input String; Reel controls use the separate on-control callback."
           :code $ quote $ defenum Op
@@ -272,13 +288,19 @@
             :task/toggle String
             :task/edit String String
             :task/remove String
-            :try (Map Tag Dynamic) (Map Tag Dynamic)
+            :try (Map Tag TryValue) (Map Tag TryValue)
           :examples $ []
           :schema $ quote EnumDef
+        'StateTree $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defunion StateTree String (Map respo.schema/CoordKey StateTree)
+          :examples $ []
         'Task $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defstruct Task (:id String) (:text String) (:done? Bool)
           :examples $ []
           :schema $ quote StructDef
+        'TryValue $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defunion TryValue (List Tag) (Map Tag Tag)
+          :examples $ []
         'decode-op $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn decode-op (raw)
             match raw
@@ -296,12 +318,19 @@
                 Some $ Op :task/remove $ decode-map-as v0 String
               (:try v0 v1)
                 Some $ Op :try
-                  decode-map-as v0 $ Map Tag Dynamic
-                  decode-map-as v1 $ Map Tag Dynamic
+                  decode-map-as v0 $ Map Tag TryValue
+                  decode-map-as v1 $ Map Tag TryValue
               _ None
           :examples $ []
           :schema $ quote $ Fn Op
             -> $ Option Op
+        'initial-store $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ def initial-store
+            {}
+              :states $ {}
+              :tasks $ []
+          :examples $ []
+          :schema $ quote $ Map Tag DemoStoreField
         'read-tasks $ %{} 'CodeEntry
           :doc "|Demo 的既有开放 Map 状态入口：逐项验证任务字段后进入闭合 Task 列表，兼容旧 Map 与 Struct 数据；不推断外部名义身份。"
           :code $ quote $ defn read-tasks (store)
@@ -320,7 +349,7 @@
           :code $ quote $ defn updater (store op op-id op-time)
             match op
               (:states cursor s)
-                decode-map-as (update-states store cursor s) (Map Tag Dynamic)
+                decode-map-as (update-states store cursor s) (Map Tag reel.app.updater/DemoStoreField)
               (:task/add text)
                 .assoc store :tasks $ .append (read-tasks store) (Task :id op-id :text text :done? false)
               (:task/toggle id)
@@ -345,8 +374,8 @@
                 host/console-warn! $ str "|Unknown op" op
                 , store
           :examples $ []
-          :schema $ quote $ Fn (Map Tag Dynamic) Op String Number
-            -> $ Map Tag Dynamic
+          :schema $ quote $ Fn (Map Tag DemoStoreField) Op String Number
+            -> $ Map Tag DemoStoreField
             :features :js-ffi
           :tests $ []
             %{} 'TestEntry
@@ -377,10 +406,10 @@
                     {}
                       :states $ {}
                       :tasks $ []
-                    Map Tag Dynamic
+                    Map Tag reel.app.updater/DemoStoreField
                   initial-reel $ decode-map-as
                     .to-map $ reel.typed/new-reel initial-store
-                    reel.typed/State reel.app.updater/Op $ Map Tag Dynamic
+                    reel.typed/State reel.app.updater/Op $ Map Tag reel.app.updater/DemoStoreField
                   added $ reel.typed/record-op updater initial-reel (reel.app.updater/Op :task/add "|原文") |stable-031 100
                   edited $ reel.typed/record-op updater added (reel.app.updater/Op :task/edit |stable-031 "|改写🐈") |edit-031 101
                   paused $ reel.typed/recall updater edited 0
@@ -505,6 +534,7 @@
             Fn reel.typed/Control (-> Unit) (:features :io :state)
             -> respo.schema/Component
             :features :state
+            :open :decode
           :tests $ [] $ %{} 'TestEntry (:name |legacy-record-keys-and-memo-identity)
             :code $ quote $ let
                 ignore-control $ fn (control)
@@ -650,7 +680,16 @@
                 {} (:class-name style-type-tag)
                   :style $ {} $ :display :inline-block
                   :on-click $ fn (e d!) (tab-echo! item)
-                <> $ str $ type-of item
+                <> $ cond
+                    map? item
+                    , |:map
+                  (list? item) |:list
+                  (set? item) |:set
+                  (struct? item) |:struct
+                  (enum? item) |:enum
+                  (fn? item) |:fn
+                  (ref? item) |:ref
+                  true |:data
           :examples $ []
           :schema $ quote $ Fn Number T (-> respo.schema/ChildPair) (:generics T) (:open :reflect)
         'shallow-data? $ %{} 'CodeEntry (:doc |)
@@ -714,6 +753,7 @@
             -> respo.schema/Component
             :generics Op Store
             :features :state
+            :open :decode
         'comp-operations $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-operations (stopped? on-control)
             div
@@ -807,6 +847,7 @@
             Fn reel.typed/Control (-> Unit) (:features :io :state)
             -> respo.schema/Component
             :features :state
+            :open :decode
         'comp-typed-reel $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-typed-reel (states reel user-styles on-control)
             assert-type
@@ -818,6 +859,7 @@
             -> respo.schema/Component
             :generics Op Store
             :features :state
+            :open :decode
         'css-reel $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defstyle css-reel
             {} $ |$0 $ {} (:width |60%) (:height |80%) (:right |0px) (:bottom |0px) (:position :fixed)
@@ -1243,6 +1285,12 @@
           :require $ js-ffi.shared :as host
     'reel.schema $ %{} 'FileEntry
       :defs $ {}
+        'ReelField $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defunion ReelField (List EdnValue) (Option Number) Bool
+          :examples $ []
+        'StoreField $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defunion StoreField (List EdnValue) (Map Tag EdnValue)
+          :examples $ []
         'checked-records $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn checked-records (value)
             match
@@ -1253,6 +1301,7 @@
           :schema $ quote $ Fn Input
             -> $ List Dynamic
             :generics Input
+            :open :decode
           :tests $ [] $ %{} 'TestEntry (:name |checked-legacy-record-container)
             :code $ quote $ let ()
               assert= ([])
@@ -1359,7 +1408,7 @@
               (:some v) v
               (:none) default
           :examples $ []
-          :schema $ quote $ Fn Input Tag Fallback (-> Dynamic) (:generics Input Fallback)
+          :schema $ quote $ Fn Input Tag Fallback (-> Dynamic) (:generics Input Fallback) (:open :decode)
           :tests $ [] $ %{} 'TestEntry (:name |defaults-only-absent-fields)
             :code $ quote $ do
               assert= 1 $ field-or
@@ -1402,6 +1451,7 @@
           :schema $ quote $ Fn Input
             -> $ Option Number
             :generics Input
+            :open :decode
           :tests $ [] $ %{} 'TestEntry (:name |legacy-and-option-pointers)
             :code $ quote $ do
               assert= None $ pointer-of $ {} (:pointer nil)
@@ -1421,6 +1471,7 @@
           :schema $ quote $ Fn Input
             -> $ List Dynamic
             :generics Input
+            :open :decode
         'reel $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def reel
             {}
@@ -1430,7 +1481,7 @@
               :display? false
               :merged? false
           :examples $ []
-          :schema $ quote $ Map Tag Dynamic
+          :schema $ quote $ Map Tag ReelField
         'require-field $ %{} 'CodeEntry
           :doc "|Read a field that must be present; raises with the field name when field-option gives none."
           :code $ quote $ defn require-field (value field)
@@ -1439,14 +1490,14 @@
               (:none)
                 raise $ str "|[reel] missing field " field
           :examples $ []
-          :schema $ quote $ Fn Input Tag (-> Dynamic) (:generics Input)
+          :schema $ quote $ Fn Input Tag (-> Dynamic) (:generics Input) (:open :decode)
         'store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def store
             {}
               :states $ {}
               :tasks $ []
           :examples $ []
-          :schema $ quote $ Map Tag Dynamic
+          :schema $ quote $ Map Tag StoreField
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns reel.schema
     'reel.style $ %{} 'FileEntry
@@ -2029,6 +2080,7 @@
           :schema $ quote $ Fn (typed/State Op Store)
             -> $ Map Tag Dynamic
             :generics Op Store
+            :open :reflect
           :tests $ []
             %{} 'TestEntry (:name |legacy-view-shape)
               :code $ quote $ let
