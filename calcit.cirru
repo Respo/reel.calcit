@@ -349,7 +349,11 @@
           :code $ quote $ defn updater (store op op-id op-time)
             match op
               (:states cursor s)
-                decode-map-as (update-states store cursor s) (Map Tag reel.app.updater/DemoStoreField)
+                .assoc store :states $ decode-map-as
+                  update-state-tree
+                    .unwrap-or (get store :states) ({})
+                    , cursor s
+                  Map respo.schema/CoordKey StateTree
               (:task/add text)
                 .assoc store :tasks $ .append (read-tasks store) (Task :id op-id :text text :done? false)
               (:task/toggle id)
@@ -444,7 +448,7 @@
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns reel.app.updater
           :require
-            respo.cursor :refer $ update-states
+            respo.cursor :refer $ update-state-tree
             js-ffi.shared :as host
     'reel.comp.records $ %{} 'FileEntry
       :defs $ {}
