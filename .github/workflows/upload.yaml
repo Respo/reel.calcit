@@ -62,12 +62,13 @@ jobs:
         calcit test reel.typed-compat --require-match
         calcit --entry test --check-only
         calcit --entry test
-        calcit --init-fn reel.test-typed/main! --reload-fn reel.comp.reel/comp-typed-reel --emit-path test-js-out js
-        calcit --init-fn reel.test-typed/main! --reload-fn respo.render.html/make-string --emit-path test-js-out js
-        calcit --init-fn reel.test-typed/main! --reload-fn reel.core/reel-updater --emit-path test-js-out js
+        calcit --init-fn reel.test-typed/main! --reload-fn reel.test-typed/js-test-roots! --emit-path test-js-out js
         yarn node tests/typed-reel.mjs
 
     - name: Check out an independent typed Reel consumer
+      # Temporarily disabled until calcit-lang/respo-calcit-workflow migrates
+      # app.types/Op and app.types/Store off Dynamic for Calcit 0.62.
+      if: false
       uses: actions/checkout@v7.0.1
       with:
         repository: calcit-lang/respo-calcit-workflow
@@ -76,6 +77,7 @@ jobs:
         persist-credentials: false
 
     - name: Check original workflow source against this Reel
+      if: false
       working-directory: .calcit/workflow-consumer
       run: |
         set -euo pipefail
@@ -83,7 +85,7 @@ jobs:
         git rev-parse HEAD
         cp "$GITHUB_WORKSPACE/deps.cirru" "$GITHUB_WORKSPACE/package.json" "$GITHUB_WORKSPACE/yarn.lock" .
         # Reel no longer depends on respo-ui, but this consumer's own source still loads it.
-        sed -i 's#:dependencies \$ {} #:dependencies $ {} (|Respo/respo-ui.calcit |0.16.12) #' deps.cirru
+        sed -i 's#:dependencies \$ {} #:dependencies $ {} (|Respo/respo-ui.calcit |0.16.15) #' deps.cirru
         grep -q 'Respo/respo-ui.calcit' deps.cirru
         ln -s "$GITHUB_WORKSPACE/node_modules" node_modules
         caps --strict --ci
