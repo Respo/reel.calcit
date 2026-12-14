@@ -205,9 +205,10 @@
         'dispatch! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn dispatch! (op) (println |Dispatch! op)
             reset! *reel $ apply-control-op op
+            render-app!
             , &unit
           :examples $ []
-          :schema $ quote $ Fn reel.app.updater/Op (-> Unit) (:features :io :state)
+          :schema $ quote $ Fn reel.app.updater/Op (-> Unit) (:features :io :js-ffi :state)
         'get-mount-target $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn get-mount-target ()
             .unwrap $ dom/query-selector |.app
@@ -215,7 +216,6 @@
           :schema $ quote $ Fn (-> respo.dom/DomElement) (:features :js-ffi)
         'main! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn main! () (calcit.js/load-console-formatter!) (render-app!)
-            add-watch! *reel :changes $ fn (reel prev) (render-app!) &unit
             let
                 toggle! $ fn ()
                   hint-fn $ Fn $ -> Unit
@@ -223,6 +223,7 @@
                   reset! *reel $ typed/apply-control updater
                     assert-type @*reel $ typed/State reel.app.updater/Op $ Map Tag reel.app.updater/DemoStoreField
                     typed/Control :toggle
+                  render-app!
                   , &unit
               listen-devtools-toggle! |k toggle!
               toggle!
@@ -239,19 +240,20 @@
             reset! *reel $ typed/apply-control updater
               assert-type @*reel $ typed/State reel.app.updater/Op $ Map Tag reel.app.updater/DemoStoreField
               , control
+            render-app!
             , &unit
           :examples $ []
-          :schema $ quote $ Fn typed/Control (-> Unit) (:features :io :state)
+          :schema $ quote $ Fn typed/Control (-> Unit) (:features :io :js-ffi :state)
         'reload! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn reload! ()
             if (js-nullish? build-errors)
-              do (remove-watch! *reel :changes) (clear-cache!)
-                add-watch! *reel :changes $ fn (reel prev) (render-app!) &unit
+              do (clear-cache!)
                 let
                     refreshed $ typed/refresh updater
                       assert-type @*reel $ typed/State reel.app.updater/Op $ Map Tag reel.app.updater/DemoStoreField
                       , reel.app.updater/initial-store
                   reset! *reel $ assert-type refreshed $ typed/State reel.app.updater/Op (Map Tag reel.app.updater/DemoStoreField)
+                render-app!
                 let
                     notify! $ js-cast hud! $ Fn String String (-> Unit) (:features :io :js-ffi)
                   notify! |ok~ |Ok
@@ -503,7 +505,7 @@
               <> $ str action
               if (enum? action)
                 let
-                    tag $ &enum:nth action 0
+                    tag $ reel.util/enum-tag-text action
                     params $ enum-params action
                   div
                     {} $ :class-name css/row-middle
@@ -983,6 +985,15 @@
             reel.typed-compat :as typed-compat
     'reel.core $ %{} 'FileEntry
       :defs $ {}
+        'LegacyRefresh $ %{} 'CodeEntry
+          :doc "|Internal fixture struct for legacy refresh-reel nominal-root test."
+          :code $ quote $ defstruct LegacyRefresh (:base String) (:store String)
+            :records $ List Number
+            :merged? Bool
+            :stopped? Bool
+          :examples $ []
+          :schema $ quote StructDef
+          :tags $ #{} :internal
         'play-records $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn play-records (store records updater pointer)
             let
@@ -1070,9 +1081,7 @@
         'reel-control-op? $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn reel-control-op? (op)
             if (enum? op)
-              starts-with?
-                str $ &enum:nth op 0
-                , |:reel/
+              starts-with? (enum-tag-text op) |:reel/
               , false
           :examples $ []
           :schema $ quote $ Fn T (-> Bool) (:generics T) (:open :reflect)
@@ -1084,8 +1093,8 @@
           :code $ quote $ defn reel-invalid-payload-op? (op)
             if (enum? op)
               let
-                  tag $ &enum:nth op 0
-                or (&= tag :reel/remove) (&= tag :reel/recall)
+                  tag $ enum-tag-text op
+                or (&= tag |:reel/remove) (&= tag |:reel/recall)
               , false
           :examples $ []
           :schema $ quote $ Fn T (-> Bool) (:generics T) (:open :reflect)
@@ -1338,10 +1347,6 @@
                     :stopped? false
                   refreshed $ refresh-reel source |next updater
                   refreshed-map $ decode-map-as refreshed 'Map
-                  LegacyRefresh $ defstruct LegacyRefresh (:base String) (:store String)
-                    :records $ List Number
-                    :merged? Bool
-                    :stopped? Bool
                   nominal $ LegacyRefresh :base |base :store |base :records ([]) :merged? false :stopped? false
                   refreshed-nominal $ refresh-reel nominal |next updater
                 assert= (Some 1) (get refreshed-map |extra)
@@ -1382,7 +1387,8 @@
             :generics T
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns reel.core
-          :require $ js-ffi.shared :as host
+          :require (js-ffi.shared :as host)
+            reel.util :refer $ enum-tag-text
     'reel.schema $ %{} 'FileEntry
       :defs $ {}
         'ReelField $ %{} 'CodeEntry (:doc |)
@@ -1812,7 +1818,7 @@
             if (enum? op)
               let
                   tag $ &enum:nth op 0
-                  arity $ count op
+                  arity $ &enum:count op
                   read-num $ fn ()
                     hint-fn $ Fn $ -> (Option Number)
                     if (&= arity 2)
@@ -2285,6 +2291,38 @@
           :code $ quote $ defn browser-window () (browser/window-host)
           :examples $ []
           :schema $ quote $ Fn (-> browser/WindowHost) (:features :js-ffi)
+        'enum-tag-text $ %{} 'CodeEntry
+          :doc "|Extract the variant tag text (e.g. :reel/toggle) from an enum value without dynamic &enum:nth."
+          :code $ quote $ defn enum-tag-text (value)
+            match
+              try-parse-cirru-list $ format-cirru-edn value
+              (:ok lines)
+                match (first lines)
+                  (:some line)
+                    match line
+                      (List tokens)
+                        match (get tokens 0)
+                          (:some head-node)
+                            match head-node
+                              (String head)
+                                let
+                                    idx $ if (= head |%::) 2 1
+                                  match (get tokens idx)
+                                    (:some tag-node)
+                                      match tag-node
+                                        (String tag)
+                                          if (starts-with? tag |')
+                                            str |: $ slice tag 1
+                                            , tag
+                                        _ |
+                                    (:none) |
+                              _ |
+                          (:none) |
+                      _ |
+                  (:none) |
+              (:err _) |
+          :examples $ []
+          :schema $ quote $ Fn T (-> String) (:generics T)
         'keyboard-code $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn keyboard-code (keyboard)
             let
