@@ -346,7 +346,9 @@
               .map
                 decode-map-as (reel.schema/require-field store :tasks) (List Dynamic)
                 fn (raw)
-                  if (struct? raw) (&struct:to-map raw) raw
+                  match (try-struct->map raw)
+                    (:some m) m
+                    (:none) raw
               List Task
           :examples $ []
           :schema $ quote $ Fn (Map Tag Field)
@@ -745,13 +747,14 @@
                     , |:map
                   (list? item) |:list
                   (set? item) |:set
-                  (struct? item) |:struct
+                  (.some? (try-struct->map item))
+                    , |:struct
                   (enum? item) |:enum
                   (fn? item) |:fn
                   (ref? item) |:ref
                   true |:data
           :examples $ []
-          :schema $ quote $ Fn Number T (-> respo.schema/ChildPair) (:generics T) (:open :reflect)
+          :schema $ quote $ Fn Number T (-> respo.schema/ChildPair) (:generics T) (:open :decode)
         'shallow-data? $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn shallow-data? (item)
             or (literal? item)
@@ -1433,16 +1436,17 @@
           :doc "|Read a field of a legacy reel map, a record or a nominal struct as an Option: a missing key and a nil value are none, an Option value is used as it is, other values are present."
           :code $ quote $ defn field-option (value field)
             let
-                found $ cond
-                    struct? value
+                found $ match (try-struct->map value)
+                  (:some m)
                     get
-                      unsafe-coerce (&struct:to-map value) (Map Tag respo.schema/StateValue)
+                      unsafe-coerce m $ Map Tag respo.schema/StateValue
                       , field
-                  (map? value)
-                    get
-                      unsafe-coerce value $ Map respo.schema/StateValue respo.schema/StateValue
-                      respo.schema/state-value field
-                  true $ raise $ str "|[reel] expected map or struct, got: " (to-lispy-string value)
+                  (:none)
+                    if (map? value)
+                      get
+                        unsafe-coerce value $ Map respo.schema/StateValue respo.schema/StateValue
+                        respo.schema/state-value field
+                      raise $ str "|[reel] expected map or struct, got: " $ to-lispy-string value
               match found
                 (:some v) (unwrap-field-value v)
                 (:none) None
