@@ -1311,14 +1311,23 @@
                   reel.schema/require-field reel :base
                   respo.schema/state-value base
                 records $ reel.schema/records-of reel
-                next-store $ play-records next-base records updater $ if
-                  reel.schema/legacy-truthy? $ reel.schema/field-or reel :stopped? false
-                  reel.util/unwrap-option $ reel.schema/pointer-of reel
-                  count records
-              respo.cursor/merge-state-kv
-                respo.cursor/merge-state-kv reel (respo.schema/state-value :base) next-base
-                respo.schema/state-value :store
-                respo.schema/state-value next-store
+                next-store $ respo.schema/state-value $ play-records next-base records updater
+                  if
+                    reel.schema/legacy-truthy? $ reel.schema/field-or reel :stopped? false
+                    reel.util/unwrap-option $ reel.schema/pointer-of reel
+                    count records
+              if (map? reel)
+                respo.schema/state-value $ reel.util/update-map-dynamic
+                  reel.util/update-map-dynamic reel (respo.schema/state-value :base)
+                    fn (_prev) next-base
+                  respo.schema/state-value :store
+                  fn (_prev) next-store
+                match (try-struct-assoc reel :base next-base)
+                  (:ok with-base)
+                    match (try-struct-assoc with-base :store next-store)
+                      (:ok updated) (respo.schema/state-value updated)
+                      (:err msg) (raise msg)
+                  (:err msg) (raise msg)
           :examples $ []
           :schema $ quote $ Fn Reel Base Updater (-> respo.schema/StateValue) (:generics Reel Base Updater) (:features :erased-cache :js-ffi) (:open :decode)
           :tests $ []
