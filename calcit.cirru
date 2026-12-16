@@ -219,7 +219,7 @@
             let
                 toggle! $ fn ()
                   hint-fn $ Fn $ -> Unit
-                  println |Dispatch! $ :: :reel/toggle
+                  println |Dispatch! :reel/toggle
                   reset! *reel $ typed/apply-control updater
                     assert-type @*reel $ typed/State reel.app.updater/Op $ Map Tag reel.app.updater/DemoStoreField
                     typed/Control :toggle
@@ -544,7 +544,7 @@
                 record $ assert-type ([] |typed-action |record-id) (List String)
                 row $ comp-record-item record false 1 ignore-control
                 pairs $ map-indexed ([] 7 9) render-action-item
-                html $ respo.render.html/make-string $ comp-action (:: :mixed 7 |seven false)
+                html $ respo.render.html/make-string $ comp-action (reel.typed/LegacyControlInput :mixed 7 |seven false)
               assert= true $ .includes? (respo.render.html/make-string row) |typed-action
               assert= 2 $ .len pairs
               assert= 1 $ :key $ .unwrap (last pairs)
@@ -890,13 +890,13 @@
                               if
                                 and (.some? pointer)
                                   not= pointer $ Some 0
-                                span $ {} (:inner-text |Remove) (:class-name css/font-fancy)
+                                Some $ span $ {} (:inner-text |Remove) (:class-name css/font-fancy)
                                   :style $ {} (:cursor :pointer) (:font-size 12)
                                     :color $ hsl 20 100 70
                                   :on-click $ reel.comp.records/control-handler
                                     reel.typed/Control :remove $ .unwrap pointer
                                     , on-control
-                                , nil
+                                , None
                             div
                               {} (:class-name css/expand)
                                 :style $ {} (:padding "|8px 0") (:white-space :pre)
@@ -1012,7 +1012,9 @@
               :name |zero-pointer-does-not-consume-records-or-call-updater
               :code $ quote $ let
                   updater $ fn (store op id time) (raise |Unexpected-updater-call)
-                assert= |base $ play-records |base nil updater 0
+                assert= |base $ play-records |base
+                  (fn () (hint-fn (Fn (-> (JsNullish Number)) (:features :js-ffi))) nil)
+                  , updater 0
               :tags $ #{} :legacy-boundary :unit
             %{} 'TestEntry
               :name |legacy-tuples-replay-in-order-and-do-not-mutate-input
@@ -1031,7 +1033,11 @@
                     reset! calls $ inc @calls
                     , store
                 assert= :rejected $ try
-                  do (play-records |base nil updater 1) :accepted
+                  do
+                    play-records |base
+                      (fn () (hint-fn (Fn (-> (JsNullish Number)) (:features :js-ffi))) nil)
+                      , updater 1
+                    , :accepted
                   fn (error) :rejected
                 assert= :rejected $ try
                   do
@@ -1054,7 +1060,12 @@
                       fn (error) :rejected
                     , &unit
                 reject $ []
-                reject $ [] nil
+                reject $ [] $
+                  fn ()
+                    hint-fn $ Fn
+                      -> $ JsNullish Number
+                      :features :js-ffi
+                    , nil
                 reject $ [] false
                 reject $ [] 0
                 reject $ [] |
@@ -1087,8 +1098,9 @@
           :schema $ quote $ Fn T (-> Bool) (:generics T) (:open :reflect)
           :tests $ [] $ %{} 'TestEntry (:name |classifies-reel-control-ops)
             :code $ quote $ do
-              assert= true $ reel-control-op? $ :: :reel/toggle
-              assert= false $ reel-control-op? $ :: :task/add
+              assert= true $ reel-control-op? $ reel.typed/LegacyControlInput :reel/toggle
+              assert= false $ reel-control-op? $ reel.typed/LegacyControlInput :task/add
+            :tags $ #{} :unit
         'reel-invalid-payload-op? $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn reel-invalid-payload-op? (op)
             if (enum? op)
@@ -1214,35 +1226,40 @@
                     hint-fn $ Fn Dynamic Dynamic Dynamic Dynamic $ -> Dynamic
                     reset! calls $ inc @calls
                     , store
+                  js-nil $ fn ()
+                    hint-fn $ Fn
+                      -> $ JsNullish Number
+                      :features :js-ffi
+                    , nil
                   absent $ {}
                     :records $ []
                     :display? false
                   explicit-nil $ {}
                     :records $ []
-                    :pointer nil
-                    :base nil
+                    :pointer $ js-nil
+                    :base $ js-nil
                     :display? false
                 assert= (.assoc absent :display? true)
-                  reel-updater updater absent $ :: :reel/toggle
+                  reel-updater updater absent $ reel.typed/LegacyControlInput :reel/toggle
                 assert= (.assoc explicit-nil :display? true)
-                  reel-updater updater explicit-nil $ :: :reel/toggle
+                  reel-updater updater explicit-nil $ reel.typed/LegacyControlInput :reel/toggle
                 assert= 0 @calls
                 assert= :rejected $ try
                   do
                     reel-updater updater
                       {} $ :display? false
-                      :: :reel/toggle
+                      reel.typed/LegacyControlInput :reel/toggle
                     , :accepted
                   fn (error) :rejected
                 assert= :rejected $ try
                   do
                     reel-updater updater
                       {} $ :records false
-                      :: :reel/toggle
+                      reel.typed/LegacyControlInput :reel/toggle
                     , :accepted
                   fn (error) :rejected
                 assert= 0 @calls
-              :tags $ #{} :js-only :legacy-boundary :unit
+              :tags $ #{} :js-only :unit
             %{} 'TestEntry
               :name |legacy-business-map-writes-keep-callback-and-records
               :code $ quote $ let
@@ -1313,7 +1330,12 @@
                       :records $ []
                       :merged? false
                       :stopped? false
-                      :pointer nil
+                      :pointer $
+                        fn ()
+                          hint-fn $ Fn
+                            -> $ JsNullish Number
+                            :features :js-ffi
+                          , nil
                     , |next updater
                   , :store
                 assert= |next5 $ reel.schema/require-field
@@ -1322,13 +1344,32 @@
                       :records $ [] $ [] 5 |id 10
                       :merged? false
                       :stopped? false
-                      :pointer nil
+                      :pointer $
+                        fn ()
+                          hint-fn $ Fn
+                            -> $ JsNullish Number
+                            :features :js-ffi
+                          , nil
                     , |next updater
                   , :store
                 assert= "|Reel records must be a List" $ try
                   let ()
                     refresh-reel
-                      {} (:base |base) (:store |base) (:records nil) (:merged? false) (:stopped? false) (:pointer nil)
+                      {} (:base |base) (:store |base)
+                        :records $
+                          fn ()
+                            hint-fn $ Fn
+                              -> $ JsNullish Number
+                              :features :js-ffi
+                            , nil
+                        :merged? false
+                        :stopped? false
+                        :pointer $
+                          fn ()
+                            hint-fn $ Fn
+                              -> $ JsNullish Number
+                              :features :js-ffi
+                            , nil
                       , |next updater
                     , |unexpected-success
                   fn (error)
@@ -1416,7 +1457,14 @@
                 [] $ [] :op |id 10
                 checked-records $ [] $ [] :op |id 10
               assert= "|Reel records must be a List" $ try
-                let () (checked-records nil) |unexpected-success
+                let ()
+                  checked-records $
+                    fn ()
+                      hint-fn $ Fn
+                        -> $ JsNullish Number
+                        :features :js-ffi
+                      , nil
+                  , |unexpected-success
                 fn (error)
                   hint-fn $ Fn String $ -> String
                   , error
@@ -1472,7 +1520,15 @@
               :tags $ #{} :legacy-boundary :unit
             %{} 'TestEntry (:name |nil-is-none-false-and-zero-are-present)
               :code $ quote $ let
-                  source $ {} (:nil-value nil) (:false-value false) (:zero-value 0)
+                  source $ {}
+                    :nil-value $
+                      fn ()
+                        hint-fn $ Fn
+                          -> $ JsNullish Number
+                          :features :js-ffi
+                        , nil
+                    :false-value false
+                    :zero-value 0
                     :option-value $ Some 3
                     :none-value None
                 assert= None $ field-option source :nil-value
@@ -1493,7 +1549,15 @@
             %{} 'TestEntry (:name |non-struct-non-map-input-is-rejected)
               :code $ quote $ do
                 assert= :rejected $ try
-                  do (field-option nil :value) :accepted
+                  do
+                    field-option
+                        fn ()
+                          hint-fn $ Fn
+                            -> $ JsNullish Number
+                            :features :js-ffi
+                          , nil
+                      , :value
+                    , :accepted
                   fn (error) :rejected
                 assert= :rejected $ try
                   do (field-option 42 :value) :accepted
@@ -1518,7 +1582,12 @@
           :tests $ [] $ %{} 'TestEntry (:name |defaults-only-absent-fields)
             :code $ quote $ do
               assert= 1 $ field-or
-                {} $ :a nil
+                {} $ :a $
+                  fn ()
+                    hint-fn $ Fn
+                      -> $ JsNullish Number
+                      :features :js-ffi
+                    , nil
                 , :a 1
               assert= false $ field-or
                 {} $ :a false
@@ -1539,7 +1608,12 @@
           :schema $ quote $ Fn Value (-> Bool) (:generics Value) (:open :reflect)
           :tests $ [] $ %{} 'TestEntry (:name |legacy-values)
             :code $ quote $ do
-              assert= false $ legacy-truthy? nil
+              assert= false $ legacy-truthy? $
+                fn ()
+                  hint-fn $ Fn
+                    -> $ JsNullish Number
+                    :features :js-ffi
+                  , nil
               assert= false $ legacy-truthy? &unit
               assert= false $ legacy-truthy? false
               assert= true $ legacy-truthy? true
@@ -1561,7 +1635,13 @@
             :open :decode
           :tests $ [] $ %{} 'TestEntry (:name |legacy-and-option-pointers)
             :code $ quote $ do
-              assert= None $ pointer-of $ {} (:pointer nil)
+              assert= None $ pointer-of $ {}
+                :pointer $
+                  fn ()
+                    hint-fn $ Fn
+                      -> $ JsNullish Number
+                      :features :js-ffi
+                    , nil
               assert= None $ pointer-of $ {} (:pointer None)
               assert= (Some 2)
                 pointer-of $ {} $ :pointer 2
@@ -1743,6 +1823,14 @@
           :code $ quote $ defenum Control (:toggle) (:recall Number) (:run) (:step) (:merge) (:reset) (:remove Number)
           :examples $ []
           :schema $ quote EnumDef
+        'LegacyBadControlInput $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defenum LegacyBadControlInput (:reel/recall String) (:reel/remove String)
+          :examples $ []
+          :schema $ quote EnumDef
+        'LegacyControlInput $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defenum LegacyControlInput (:reel/toggle) (:reel/recall Number) (:reel/run) (:reel/step) (:reel/merge) (:reel/reset) (:reel/remove Number) (:task/add) (:app/update String) (:mixed Number String Bool)
+          :examples $ []
+          :schema $ quote EnumDef
         'Record $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defstruct Record (:generics Op) (:op Op) (:id String) (:time Number)
           :examples $ []
@@ -1829,7 +1917,7 @@
                             (:some line)
                               match line
                                 (List tokens)
-                                  match (get tokens 2)
+                                  match (last tokens)
                                     (:some token)
                                       match token
                                         (String s)
@@ -1878,28 +1966,29 @@
             :code $ quote $ do
               assert=
                 Some $ Control :toggle
-                decode-control $ :: :reel/toggle
+                decode-control $ LegacyControlInput :reel/toggle
               assert=
                 Some $ Control :recall 2
-                decode-control $ :: :reel/recall 2
+                decode-control $ LegacyControlInput :reel/recall 2
               assert=
                 Some $ Control :run
-                decode-control $ :: :reel/run
+                decode-control $ LegacyControlInput :reel/run
               assert=
                 Some $ Control :step
-                decode-control $ :: :reel/step
+                decode-control $ LegacyControlInput :reel/step
               assert=
                 Some $ Control :merge
-                decode-control $ :: :reel/merge
+                decode-control $ LegacyControlInput :reel/merge
               assert=
                 Some $ Control :reset
-                decode-control $ :: :reel/reset
+                decode-control $ LegacyControlInput :reel/reset
               assert=
                 Some $ Control :remove 1
-                decode-control $ :: :reel/remove 1
-              assert= None $ decode-control $ :: :app/update |text
-              assert= None $ decode-control $ :: :reel/recall |bad
-              assert= None $ decode-control $ :: :reel/remove |bad
+                decode-control $ LegacyControlInput :reel/remove 1
+              assert= None $ decode-control $ LegacyControlInput :app/update |text
+              assert= None $ decode-control $ LegacyBadControlInput :reel/recall |bad
+              assert= None $ decode-control $ LegacyBadControlInput :reel/remove |bad
+            :tags $ #{} :unit
         'merge-reel $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn merge-reel (updater reel)
             if (:stopped? reel)
@@ -2287,6 +2376,10 @@
           :examples $ []
           :ffi $ {} (:backend :js) (:kind :external-object) (:target :browser)
           :schema $ quote Trait
+        'TabEcho $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defenum TabEcho (:generics Data) (:tab-echo Data)
+          :examples $ []
+          :schema $ quote EnumDef
         'browser-window $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn browser-window () (browser/window-host)
           :examples $ []
@@ -2420,7 +2513,7 @@
                         str |<pre> (santinize-html-text content) |</pre>
                     , &unit
               _ $ let
-                  content $ format-cirru-edn $ :: :tab-echo data
+                  content $ format-cirru-edn $ TabEcho :tab-echo data
                   app |https://r.tiye.me/Memkits/edn-tree-viewer/?mode=dev
                 (browser/window-open app) .fold
                   fn () &unit
@@ -2478,7 +2571,16 @@
                   match value-option
                     (:some value) value
                     (:none) :absent
-                source $ {} (:nil-value nil) (:false-value false) (:zero-value 0) (:empty-value |)
+                source $ {}
+                  :nil-value $
+                    fn ()
+                      hint-fn $ Fn
+                        -> $ JsNullish Number
+                        :features :js-ffi
+                      , nil
+                  :false-value false
+                  :zero-value 0
+                  :empty-value |
                 absent $ update-map-dynamic source :missing record
               assert= :absent $ .unwrap $ get (decode-map-as absent 'Map) :missing
               assert= source $ update-map-dynamic source :nil-value record
