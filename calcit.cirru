@@ -852,7 +852,9 @@
                 {}
                   :class-name $ str-spaced css/flex css/column css-reel
                   :style user-styles
-                memo-comp-by :operations comp-operations (reel.schema/field-or reel :stopped? false) on-control
+                memo-comp-by :operations comp-operations
+                  reel.schema/legacy-truthy? $ reel.schema/field-or reel :stopped? false
+                  , on-control
                 div
                   {} $ :class-name $ str-spaced css/expand css/row
                   comp-records (reel.schema/records-of reel) (reel.schema/pointer-of reel) on-control
@@ -1309,13 +1311,23 @@
                   reel.schema/require-field reel :base
                   respo.schema/state-value base
                 records $ reel.schema/records-of reel
-              unsafe-coerce
-                -> reel (assoc :base next-base)
-                  assoc :store $ play-records next-base records updater $ if
+                next-store $ respo.schema/state-value $ play-records next-base records updater
+                  if
                     reel.schema/legacy-truthy? $ reel.schema/field-or reel :stopped? false
                     reel.util/unwrap-option $ reel.schema/pointer-of reel
                     count records
-                , respo.schema/StateValue
+              if (map? reel)
+                respo.schema/state-value $ reel.util/update-map-dynamic
+                  reel.util/update-map-dynamic reel (respo.schema/state-value :base)
+                    fn (_prev) next-base
+                  respo.schema/state-value :store
+                  fn (_prev) next-store
+                match (try-struct-assoc reel :base next-base)
+                  (:ok with-base)
+                    match (try-struct-assoc with-base :store next-store)
+                      (:ok updated) (respo.schema/state-value updated)
+                      (:err msg) (raise msg)
+                  (:err msg) (raise msg)
           :examples $ []
           :schema $ quote $ Fn Reel Base Updater (-> respo.schema/StateValue) (:generics Reel Base Updater) (:features :erased-cache :js-ffi) (:open :decode)
           :tests $ []
