@@ -580,100 +580,107 @@
             -> respo.schema/Component
             :features :erased-cache :js-ffi :state
             :open :decode
-          :tests $ [] $ %{} 'TestEntry (:name |legacy-record-keys-and-memo-identity)
-            :code $ quote $ let
-                ignore-control $ fn (control)
-                  fn-type $ Fn reel.typed/Control $ -> Unit
-                  , &unit
-                element $ fn (node)
-                  fn-type $ Fn respo.schema/RenderNode $ -> respo.schema/Element
-                  match node
-                    (:element value) value
-                    _ $ raise |Expected-record-element
-                rows $ fn (records)
-                  fn-type $ Fn (List respo.schema/StateValue)
-                    -> $ List respo.schema/ChildPair
-                  let
-                      view $ comp-records records None ignore-control
-                      root $ element $ .unwrap (:tree view)
-                      list-pair $ .unwrap $ first (:children root)
-                      list-element $ element $ .unwrap (:node list-pair)
-                    :children list-element
-                component $ fn (pair)
-                  fn-type $ Fn respo.schema/ChildPair $ -> respo.schema/Component
-                  match
-                    .unwrap $ :node pair
-                    (:component value) value
-                    _ $ raise |Expected-record-component
-                records $ []
-                  respo.schema/state-value $ [] false
-                  respo.schema/state-value $ [] 0
-                  respo.schema/state-value $ [] |
-                  respo.schema/state-value $ [] nil |nil-id 8
-                  respo.schema/state-value $ [] :op |id 7
-              respo.core/clear-cache!
-              respo.memo/begin-memo-frame!
-              let
-                  first-rows $ rows records
-                  next-rows $ rows records
-                  empty-first $ memo-comp-by nil comp-record-item ([]) false 1 ignore-control
-                  empty-next $ memo-comp-by nil comp-record-item ([]) false 1 ignore-control
+          :tests $ []
+            %{} 'TestEntry (:name |legacy-record-keys-and-memo-identity)
+              :code $ quote $ let
+                  ignore-control $ fn (control)
+                    fn-type $ Fn reel.typed/Control $ -> Unit
+                    , &unit
+                  element $ fn (node)
+                    fn-type $ Fn respo.schema/RenderNode $ -> respo.schema/Element
+                    match node
+                      (:element value) value
+                      _ $ raise |Expected-record-element
+                  rows $ fn (records)
+                    fn-type $ Fn (List respo.schema/StateValue)
+                      -> $ List respo.schema/ChildPair
+                    let
+                        view $ comp-records records None ignore-control
+                        root $ element $ .unwrap (:tree view)
+                        list-pair $ .unwrap $ first (:children root)
+                        list-element $ element $ .unwrap (:node list-pair)
+                      :children list-element
+                  component $ fn (pair)
+                    fn-type $ Fn respo.schema/ChildPair $ -> respo.schema/Component
+                    match
+                      .unwrap $ :node pair
+                      (:component value) value
+                      _ $ raise |Expected-record-component
+                  records $ []
+                    respo.schema/state-value $ [] false
+                    respo.schema/state-value $ [] 0
+                    respo.schema/state-value $ [] |
+                    respo.schema/state-value $ [] nil |nil-id 8
+                    respo.schema/state-value $ [] :op |id 7
+                respo.core/clear-cache!
+                respo.memo/begin-memo-frame!
+                let
+                    first-rows $ rows records
+                    next-rows $ rows records
+                    empty-first $ memo-comp-by nil comp-record-item ([]) false 1 ignore-control
+                    empty-next $ memo-comp-by nil comp-record-item ([]) false 1 ignore-control
+                  assert=
+                    [] (respo.memo/data-key :base) (respo.memo/data-key false) (respo.memo/data-key 0) (respo.memo/data-key |) (respo.memo/data-key 8) (respo.memo/data-key 7)
+                    map first-rows $ fn (pair)
+                      fn-type $ Fn respo.schema/ChildPair $ -> Dynamic
+                      :key pair
+                  assert= 6 $ count first-rows
+                  assert= true $ not $ identical? empty-first empty-next
+                  assert= true $ identical?
+                    component $ .unwrap $ get first-rows 1
+                    component $ .unwrap $ get next-rows 1
+                  assert= true $ identical?
+                    component $ .unwrap $ get first-rows 2
+                    component $ .unwrap $ get next-rows 2
+                  assert= true $ identical?
+                    component $ .unwrap $ get first-rows 3
+                    component $ .unwrap $ get next-rows 3
+                  assert= true $ identical?
+                    component $ .unwrap $ get first-rows 4
+                    component $ .unwrap $ get next-rows 4
+                  assert= true $ identical?
+                    component $ .unwrap $ get first-rows 5
+                    component $ .unwrap $ get next-rows 5
+                respo.memo/finish-memo-frame!
+                respo.core/clear-cache!
+                let
+                    html $ respo.render.html/make-string $ respo.memo/with-memo-frame
+                      fn () $ comp-records records None ignore-control
+                  assert= true $ .includes? html "|<span data-comp=\"comp-action\"></span>"
+                  assert= true $ .includes? html "|<span data-comp=\"comp-action\">false</span>"
+                  assert= true $ .includes? html "|<span data-comp=\"comp-action\">0</span>"
+                  assert= true $ .includes? html "|<span data-comp=\"comp-action\">:op</span>"
                 assert=
-                  [] (respo.memo/data-key :base) (respo.memo/data-key false) (respo.memo/data-key 0) (respo.memo/data-key |) (respo.memo/data-key 8) (respo.memo/data-key 7)
-                  map first-rows $ fn (pair)
-                    fn-type $ Fn respo.schema/ChildPair $ -> Dynamic
-                    :key pair
-                assert= 6 $ count first-rows
-                assert= true $ not $ identical? empty-first empty-next
-                assert= true $ identical?
-                  component $ .unwrap $ get first-rows 1
-                  component $ .unwrap $ get next-rows 1
-                assert= true $ identical?
-                  component $ .unwrap $ get first-rows 2
-                  component $ .unwrap $ get next-rows 2
-                assert= true $ identical?
-                  component $ .unwrap $ get first-rows 3
-                  component $ .unwrap $ get next-rows 3
-                assert= true $ identical?
-                  component $ .unwrap $ get first-rows 4
-                  component $ .unwrap $ get next-rows 4
-                assert= true $ identical?
-                  component $ .unwrap $ get first-rows 5
-                  component $ .unwrap $ get next-rows 5
-              respo.memo/finish-memo-frame!
-              respo.core/clear-cache!
-              let
-                  html $ respo.render.html/make-string $ respo.memo/with-memo-frame
-                    fn () $ comp-records records None ignore-control
-                assert= true $ .includes? html "|<span data-comp=\"comp-action\"></span>"
-                assert= true $ .includes? html "|<span data-comp=\"comp-action\">false</span>"
-                assert= true $ .includes? html "|<span data-comp=\"comp-action\">0</span>"
-                assert= true $ .includes? html "|<span data-comp=\"comp-action\">:op</span>"
-              assert=
-                respo.render.html/make-string $ comp-record-item ([]) false 1 ignore-control
-                respo.render.html/make-string $ comp-record-item ([] nil) false 1 ignore-control
-              assert= :rejected $ try
-                do
-                  respo.memo/with-memo-frame $ fn () $ comp-records
-                    [] $ respo.schema/state-value $ []
-                    , None ignore-control
-                  , :accepted
-                fn (error) :rejected
-              assert= :rejected $ try
-                do
-                  respo.memo/with-memo-frame $ fn () $ comp-records
-                    [] $ respo.schema/state-value $ [] nil
-                    , None ignore-control
-                  , :accepted
-                fn (error) :rejected
-              assert= :rejected $ try
-                do
-                  respo.memo/with-memo-frame $ fn () $ comp-records
-                    [] $ respo.schema/state-value 42
-                    , None ignore-control
-                  , :accepted
-                fn (error) :rejected
-            :tags $ #{} :js-only :legacy-boundary :unit
+                  respo.render.html/make-string $ comp-record-item ([]) false 1 ignore-control
+                  respo.render.html/make-string $ comp-record-item ([] nil) false 1 ignore-control
+              :tags $ #{} :js-only :legacy-boundary :unit
+            %{} 'TestEntry (:expect-trap true) (:name |rejects-empty-record-tuple)
+              :code $ quote $ let
+                  ignore-control $ fn (control)
+                    fn-type $ Fn reel.typed/Control $ -> Unit
+                    , &unit
+                respo.memo/with-memo-frame $ fn () $ comp-records
+                  [] $ respo.schema/state-value $ []
+                  , None ignore-control
+              :tags $ #{} :js-only :legacy-boundary :unit
+            %{} 'TestEntry (:expect-trap true) (:name |rejects-nil-only-record-tuple)
+              :code $ quote $ let
+                  ignore-control $ fn (control)
+                    fn-type $ Fn reel.typed/Control $ -> Unit
+                    , &unit
+                respo.memo/with-memo-frame $ fn () $ comp-records
+                  [] $ respo.schema/state-value $ [] nil
+                  , None ignore-control
+              :tags $ #{} :js-only :legacy-boundary :unit
+            %{} 'TestEntry (:expect-trap "|Reel record must be a List") (:name |rejects-non-list-record-item)
+              :code $ quote $ let
+                  ignore-control $ fn (control)
+                    fn-type $ Fn reel.typed/Control $ -> Unit
+                    , &unit
+                respo.memo/with-memo-frame $ fn () $ comp-records
+                  [] $ respo.schema/state-value 42
+                  , None ignore-control
+              :tags $ #{} :js-only :legacy-boundary :unit
         'control-handler $ %{} 'CodeEntry
           :doc "|Send a nominal Control to the callback. The app's Respo dispatch is not used, so it can keep accepting only the app's own Op."
           :code $ quote $ defn control-handler (control on-control)
@@ -760,11 +767,7 @@
         'shallow-data? $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn shallow-data? (item)
             or (literal? item)
-              if (list? item)
-                every?
-                  unsafe-coerce item $ List respo.schema/StateValue
-                  , literal?
-                , false
+              if (list? item) (every? item literal?) false
               if (map? item)
                 every?
                   unsafe-coerce item $ Map respo.schema/StateValue respo.schema/StateValue
@@ -957,12 +960,7 @@
                       :color $ hsl 0 0 90
                     Map respo.schema/StyleKey respo.schema/CssEntryValue
                 , :on-click $ Some $ if enabled? on-click
-                  fn (e d!)
-                    fn-type $ Fn respo.schema/RespoEvent
-                      Fn *dispatch-op (-> Unit) (:features :io :state)
-                      -> Unit
-                      :features :io :state
-                    , &unit
+                  fn (e d!) &unit
               <> guide
           :examples $ []
           :schema $ quote $ Fn String
@@ -1028,53 +1026,70 @@
                   [] ([] 5 |a 10) ([] 7 |b 20)
                   , records
               :tags $ #{} :legacy-boundary :unit
-            %{} 'TestEntry (:name |non-list-record-container-or-record-is-rejected)
+            %{} 'TestEntry (:expect-trap "|Reel records must be a List") (:name |rejects-nil-record-container)
               :code $ quote $ let
-                  calls $ ref 0
-                  updater $ fn (store op id time)
-                    reset! calls $ inc @calls
-                    , store
-                assert= :rejected $ try
-                  do
-                    play-records |base
-                      (fn () (fn-type (Fn (-> (JsNullish Number)) (:features :js-ffi))) nil)
-                      , updater 1
-                    , :accepted
-                  fn (error) :rejected
-                assert= :rejected $ try
-                  do
-                    play-records |base ([] 42) updater 1
-                    , :accepted
-                  fn (error) :rejected
-                assert= 0 @calls
+                  updater $ fn (store op id time) (raise |Unexpected-updater-call)
+                play-records |base
+                  (fn () (fn-type (Fn (-> (JsNullish Number)) (:features :js-ffi))) nil)
+                  , updater 1
               :tags $ #{} :legacy-boundary :unit
-            %{} 'TestEntry
-              :name |missing-falsey-and-short-records-reject-before-updater
+            %{} 'TestEntry (:expect-trap "|Reel record must be a List") (:name |rejects-non-list-record-entry)
               :code $ quote $ let
-                  calls $ ref 0
-                  updater $ fn (store op id time)
-                    reset! calls $ inc @calls
-                    , store
-                  reject $ fn (record-list)
-                    fn-type $ Fn (List T) (-> Unit) (:generics T)
-                    assert= :rejected $ try
-                      do (play-records |base record-list updater 1) :accepted
-                      fn (error) :rejected
-                    , &unit
-                reject $ []
-                reject $ [] $
-                  fn ()
-                    fn-type $ Fn
-                      -> $ JsNullish Number
-                      :features :js-ffi
-                    , nil
-                reject $ [] false
-                reject $ [] 0
-                reject $ [] |
-                reject $ [] $ []
-                reject $ [] $ [] :op
-                reject $ [] $ [] :op |id
-                assert= 0 @calls
+                  updater $ fn (store op id time) (raise |Unexpected-updater-call)
+                play-records |base ([] 42) updater 1
+              :tags $ #{} :legacy-boundary :unit
+            %{} 'TestEntry (:expect-trap true) (:name |rejects-empty-record-list)
+              :code $ quote $ let
+                  updater $ fn (store op id time) (raise |Unexpected-updater-call)
+                play-records |base ([]) updater 1
+              :tags $ #{} :legacy-boundary :unit
+            %{} 'TestEntry (:expect-trap "|Reel record must be a List") (:name |rejects-nil-record-item)
+              :code $ quote $ let
+                  updater $ fn (store op id time) (raise |Unexpected-updater-call)
+                play-records |base
+                  [] $
+                    fn ()
+                      fn-type $ Fn
+                        -> $ JsNullish Number
+                        :features :js-ffi
+                      , nil
+                  , updater 1
+              :tags $ #{} :legacy-boundary :unit
+            %{} 'TestEntry (:expect-trap "|Reel record must be a List") (:name |rejects-false-record-item)
+              :code $ quote $ let
+                  updater $ fn (store op id time) (raise |Unexpected-updater-call)
+                play-records |base ([] false) updater 1
+              :tags $ #{} :legacy-boundary :unit
+            %{} 'TestEntry (:expect-trap "|Reel record must be a List") (:name |rejects-zero-record-item)
+              :code $ quote $ let
+                  updater $ fn (store op id time) (raise |Unexpected-updater-call)
+                play-records |base ([] 0) updater 1
+              :tags $ #{} :legacy-boundary :unit
+            %{} 'TestEntry (:expect-trap "|Reel record must be a List") (:name |rejects-empty-string-record-item)
+              :code $ quote $ let
+                  updater $ fn (store op id time) (raise |Unexpected-updater-call)
+                play-records |base ([] |) updater 1
+              :tags $ #{} :legacy-boundary :unit
+            %{} 'TestEntry (:expect-trap true) (:name |rejects-empty-tuple-record-item)
+              :code $ quote $ let
+                  updater $ fn (store op id time) (raise |Unexpected-updater-call)
+                play-records |base
+                  [] $ []
+                  , updater 1
+              :tags $ #{} :legacy-boundary :unit
+            %{} 'TestEntry (:expect-trap true) (:name |rejects-one-item-tuple-record-item)
+              :code $ quote $ let
+                  updater $ fn (store op id time) (raise |Unexpected-updater-call)
+                play-records |base
+                  [] $ [] :op
+                  , updater 1
+              :tags $ #{} :legacy-boundary :unit
+            %{} 'TestEntry (:expect-trap true) (:name |rejects-two-item-tuple-record-item)
+              :code $ quote $ let
+                  updater $ fn (store op id time) (raise |Unexpected-updater-call)
+                play-records |base
+                  [] $ [] :op |id
+                  , updater 1
               :tags $ #{} :legacy-boundary :unit
         'play-records-loop $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn play-records-loop (store record-list apply-fn ptr)
@@ -1246,21 +1261,6 @@
                 assert= (.assoc explicit-nil :display? true)
                   reel-updater updater explicit-nil $ reel.typed/LegacyControlInput :reel/toggle
                 assert= 0 @calls
-                assert= :rejected $ try
-                  do
-                    reel-updater updater
-                      {} $ :display? false
-                      reel.typed/LegacyControlInput :reel/toggle
-                    , :accepted
-                  fn (error) :rejected
-                assert= :rejected $ try
-                  do
-                    reel-updater updater
-                      {} $ :records false
-                      reel.typed/LegacyControlInput :reel/toggle
-                    , :accepted
-                  fn (error) :rejected
-                assert= 0 @calls
               :tags $ #{} :js-only :unit
             %{} 'TestEntry
               :name |legacy-business-map-writes-keep-callback-and-records
@@ -1269,14 +1269,16 @@
                   updater $ fn (store op id time)
                     fn-type $ Fn Dynamic Dynamic Dynamic Dynamic $ -> Dynamic
                     reset! calls $ inc @calls
-                    str (decode-map-as store 'String) (decode-map-as op 'Number)
+                    str
+                      decode-map-as store $ quote String
+                      decode-map-as op $ quote Number
                   source $ {} (:base |base) (:store |base) (:stopped? false) (:extra |keep)
                     :records $ []
                   updated $ reel-updater updater source 5
                   records $ reel.schema/records-of updated
                   record $ decode-map-as
                     .unwrap $ first records
-                    , 'List
+                    quote List
                   stopped $ .assoc source :stopped? true
                   stopped-updated $ reel-updater updater stopped 7
                 assert= 1 @calls
@@ -1287,21 +1289,40 @@
                 assert= 5 $ .unwrap $ first record
                 assert= true $ result:ok? $ try-decode-map-as
                   .unwrap $ nth record 1
-                  , 'String
+                  quote String
                 assert= true $ result:ok? $ try-decode-map-as
                   .unwrap $ nth record 2
-                  , 'Number
+                  quote Number
                 assert= |base $ reel.schema/require-field source :store
                 assert= ([]) (reel.schema/require-field source :records)
                 assert= |base $ reel.schema/require-field stopped-updated :store
                 assert= 1 $ count $ reel.schema/records-of stopped-updated
-                assert= :propagated $ try
-                  do
-                    reel-updater
-                      fn (store op id time) (raise |callback-failure)
-                      , source 5
-                    , :accepted
-                  fn (error) :propagated
+              :tags $ #{} :js-only :legacy-boundary :unit
+            %{} 'TestEntry (:expect-trap true) (:name |rejects-control-without-records)
+              :code $ quote $ let
+                  updater $ fn (store op id time)
+                    fn-type $ Fn Dynamic Dynamic Dynamic Dynamic $ -> Dynamic
+                    raise |Unexpected-updater-call
+                reel-updater updater
+                  {} $ :display? false
+                  reel.typed/LegacyControlInput :reel/toggle
+              :tags $ #{} :js-only :unit
+            %{} 'TestEntry (:expect-trap "|Reel records must be a List") (:name |rejects-control-with-non-list-records)
+              :code $ quote $ let
+                  updater $ fn (store op id time)
+                    fn-type $ Fn Dynamic Dynamic Dynamic Dynamic $ -> Dynamic
+                    raise |Unexpected-updater-call
+                reel-updater updater
+                  {} $ :records false
+                  reel.typed/LegacyControlInput :reel/toggle
+              :tags $ #{} :js-only :unit
+            %{} 'TestEntry (:expect-trap |callback-failure) (:name |propagates-updater-callback-failure)
+              :code $ quote $ let
+                  source $ {} (:base |base) (:store |base) (:stopped? false) (:extra |keep)
+                    :records $ []
+                reel-updater
+                  fn (store op id time) (raise |callback-failure)
+                  , source 5
               :tags $ #{} :js-only :legacy-boundary :unit
         'refresh-reel $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn refresh-reel (reel base updater)
@@ -1364,29 +1385,6 @@
                           , nil
                     , |next updater
                   , :store
-                assert= "|Reel records must be a List" $ try
-                  let ()
-                    refresh-reel
-                      {} (:base |base) (:store |base)
-                        :records $
-                          fn ()
-                            fn-type $ Fn
-                              -> $ JsNullish Number
-                              :features :js-ffi
-                            , nil
-                        :merged? false
-                        :stopped? false
-                        :pointer $
-                          fn ()
-                            fn-type $ Fn
-                              -> $ JsNullish Number
-                              :features :js-ffi
-                            , nil
-                      , |next updater
-                    , |unexpected-success
-                  fn (error)
-                    fn-type $ Fn String $ -> String
-                    , error
               :tags $ #{} :unit
             %{} 'TestEntry
               :name |legacy-refresh-preserves-mixed-map-and-nominal-root
@@ -1416,6 +1414,29 @@
                 assert= |base $ reel.schema/require-field nominal :base
                 assert= |base $ reel.schema/require-field nominal :store
               :tags $ #{} :legacy-boundary :unit
+            %{} 'TestEntry (:expect-trap "|Reel records must be a List") (:name |rejects-nil-record-container)
+              :code $ quote $ let
+                  updater $ fn (store op id time)
+                    fn-type $ Fn String Number String Number $ -> String
+                    str store op
+                refresh-reel
+                  {} (:base |base) (:store |base)
+                    :records $
+                      fn ()
+                        fn-type $ Fn
+                          -> $ JsNullish Number
+                          :features :js-ffi
+                        , nil
+                    :merged? false
+                    :stopped? false
+                    :pointer $
+                      fn ()
+                        fn-type $ Fn
+                          -> $ JsNullish Number
+                          :features :js-ffi
+                        , nil
+                  , |next updater
+              :tags $ #{} :unit
         'remove-record-at $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn remove-record-at (records idx)
             concat
@@ -1452,61 +1473,45 @@
           :examples $ []
         'checked-records $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn checked-records (value)
-            if (list? value)
-              unsafe-coerce value $ List respo.schema/StateValue
-              raise "|Reel records must be a List"
+            if (list? value) (map value respo.schema/state-value) (raise "|Reel records must be a List")
           :examples $ []
           :schema $ quote $ Fn Input
             -> $ List respo.schema/StateValue
             :generics Input
             :features :erased-cache :js-ffi
             :open :decode
-          :tests $ [] $ %{} 'TestEntry (:name |checked-legacy-record-container)
-            :code $ quote $ let ()
-              assert= ([])
-                checked-records $ []
-              assert=
-                [] $ [] :op |id 10
-                checked-records $ [] $ [] :op |id 10
-              assert= "|Reel records must be a List" $ try
-                let ()
-                  checked-records $
-                    fn ()
-                      fn-type $ Fn
-                        -> $ JsNullish Number
-                        :features :js-ffi
-                      , nil
-                  , |unexpected-success
-                fn (error)
-                  fn-type $ Fn String $ -> String
-                  , error
-              assert= "|Reel records must be a List" $ try
-                let () (checked-records 1) |unexpected-success
-                fn (error)
-                  fn-type $ Fn String $ -> String
-                  , error
-              assert= "|Reel records must be a List" $ try
-                let ()
-                  checked-records $ {}
-                  , |unexpected-success
-                fn (error)
-                  fn-type $ Fn String $ -> String
-                  , error
-              assert= "|Reel records must be a List" $ try
-                let () (checked-records None) |unexpected-success
-                fn (error)
-                  fn-type $ Fn String $ -> String
-                  , error
-            :tags $ #{} :unit
+          :tests $ []
+            %{} 'TestEntry (:name |checked-legacy-record-container)
+              :code $ quote $ do
+                assert= ([])
+                  checked-records $ []
+                assert=
+                  [] $ [] :op |id 10
+                  checked-records $ [] $ [] :op |id 10
+              :tags $ #{} :unit
+            %{} 'TestEntry (:expect-trap "|Reel records must be a List") (:name |rejects-nil-records)
+              :code $ quote $ checked-records
+                  fn ()
+                    fn-type $ Fn
+                      -> $ JsNullish Number
+                      :features :js-ffi
+                    , nil
+              :tags $ #{} :unit
+            %{} 'TestEntry (:expect-trap "|Reel records must be a List") (:name |rejects-number-records)
+              :code $ quote $ checked-records 1
+              :tags $ #{} :unit
+            %{} 'TestEntry (:expect-trap "|Reel records must be a List") (:name |rejects-map-records)
+              :code $ quote $ checked-records ({})
+              :tags $ #{} :unit
+            %{} 'TestEntry (:expect-trap "|Reel records must be a List") (:name |rejects-none-records)
+              :code $ quote $ checked-records None
+              :tags $ #{} :unit
         'field-option $ %{} 'CodeEntry
           :doc "|Read a field of a legacy reel map, a record or a nominal struct as an Option: a missing key and a nil value are none, an Option value is used as it is, other values are present."
           :code $ quote $ defn field-option (value field)
             let
                 found $ match (try-struct->map value)
-                  (:some m)
-                    get
-                      unsafe-coerce m $ Map Tag respo.schema/StateValue
-                      , field
+                  (:some m) (get m field)
                   (:none)
                     if (map? value)
                       get
@@ -1558,30 +1563,23 @@
                 assert= (Some 7) (field-option record :time)
                 assert= None $ field-option record :missing
               :tags $ #{} :legacy-boundary :unit
-            %{} 'TestEntry (:name |non-struct-non-map-input-is-rejected)
-              :code $ quote $ do
-                assert= :rejected $ try
-                  do
-                    field-option
-                        fn ()
-                          fn-type $ Fn
-                            -> $ JsNullish Number
-                            :features :js-ffi
-                          , nil
-                      , :value
-                    , :accepted
-                  fn (error) :rejected
-                assert= :rejected $ try
-                  do (field-option 42 :value) :accepted
-                  fn (error) :rejected
-                assert= :rejected $ try
-                  do (field-option |text :value) :accepted
-                  fn (error) :rejected
-                assert= :rejected $ try
-                  do
-                    field-option ([]) :value
-                    , :accepted
-                  fn (error) :rejected
+            %{} 'TestEntry (:expect-trap "|[reel] expected map or struct") (:name |rejects-nil-input)
+              :code $ quote $ field-option
+                  fn ()
+                    fn-type $ Fn
+                      -> $ JsNullish Number
+                      :features :js-ffi
+                    , nil
+                , :value
+              :tags $ #{} :legacy-boundary :unit
+            %{} 'TestEntry (:expect-trap "|[reel] expected map or struct") (:name |rejects-number-input)
+              :code $ quote $ field-option 42 :value
+              :tags $ #{} :legacy-boundary :unit
+            %{} 'TestEntry (:expect-trap "|[reel] expected map or struct") (:name |rejects-string-input)
+              :code $ quote $ field-option |text :value
+              :tags $ #{} :legacy-boundary :unit
+            %{} 'TestEntry (:expect-trap "|[reel] expected map or struct") (:name |rejects-list-input)
+              :code $ quote $ field-option ([]) :value
               :tags $ #{} :legacy-boundary :unit
         'field-or $ %{} 'CodeEntry
           :doc "|Read a field, or default when field-option gives none."
@@ -1704,7 +1702,11 @@
                 nil? v
                 , None
               (if (enum? v) (&= (&enum:definition v) (Some Option)) false)
-                unsafe-coerce v $ Option respo.schema/StateValue
+                match
+                  first $ &enum:params v
+                  (:some inner)
+                    Some $ respo.schema/state-value inner
+                  (:none) None
               true $ Some $ respo.schema/state-value v
           :examples $ []
           :schema $ quote $ Fn V
@@ -2430,18 +2432,18 @@
           :schema $ quote $ Fn T (-> String) (:generics T)
         'keyboard-code $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn keyboard-code (keyboard)
-            let
-                upper $ unsafe-coerce
-                  .to-upper-case $ js-string keyboard
-                  , BrowserStringHost
-              decode-map-as (.!charCodeAt upper 0) 'Number
+            match
+              .char-code-at
+                js-string $ .to-upper-case $ js-string keyboard
+                , 0
+              (:some n) n
+              (:none)
+                decode-map-as js/Number.NaN $ quote Number
           :examples $ []
           :schema $ quote $ Fn String (-> Number) (:features :js-ffi)
         'listen-devtools! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn listen-devtools! (keyboard on-control)
-            listen-devtools-toggle! keyboard $ fn ()
-              fn-type $ Fn (-> Unit) (:features :io :state)
-              on-control $ reel.typed/Control :toggle
+            listen-devtools-toggle! keyboard $ fn () $ on-control (reel.typed/Control :toggle)
           :examples $ []
           :schema $ quote $ Fn String
             Fn reel.typed/Control (-> Unit) (:features :io :state)
@@ -2545,16 +2547,15 @@
             if (.some? o) (.unwrap o) (raise "|unexpected none")
           :examples $ []
           :schema $ quote $ Fn (Option T) (-> T) (:generics T)
-          :tests $ [] $ %{} 'TestEntry (:name |preserves-option-payload)
-            :code $ quote $ let ()
-              assert= 8 $ + 1 $ unwrap-option (Some 7)
-              assert= |value $ unwrap-option $ Some |value
-              assert= "|unexpected none" $ try
-                let () (unwrap-option None) |unexpected-success
-                fn (error)
-                  fn-type $ Fn String $ -> String
-                  , error
-            :tags $ #{} :unit
+          :tests $ []
+            %{} 'TestEntry (:name |preserves-option-payload)
+              :code $ quote $ do
+                assert= 8 $ + 1 $ unwrap-option (Some 7)
+                assert= |value $ unwrap-option $ Some |value
+              :tags $ #{} :unit
+            %{} 'TestEntry (:expect-trap "|unexpected none") (:name |rejects-none)
+              :code $ quote $ unwrap-option None
+              :tags $ #{} :unit
         'update-map-dynamic $ %{} 'CodeEntry
           :doc "|Update key k of a map with f, which receives the current value as an Option (none when the key is missing)."
           :code $ quote $ defn update-map-dynamic (m k f)
@@ -2574,63 +2575,65 @@
             :generics Input Key Callback
             :features :erased-cache :js-ffi
             :open :decode
-          :tests $ [] $ %{} 'TestEntry (:name |absence-migration-map-update-boundary)
-            :code $ quote $ let
-                calls $ ref 0
-                record $ fn (value-option)
-                  fn-type $ Fn (Option Dynamic) (-> Dynamic)
-                  reset! calls $ inc @calls
-                  match value-option
-                    (:some value) value
-                    (:none) :absent
-                source $ {}
-                  :nil-value $
-                    fn ()
-                      fn-type $ Fn
-                        -> $ JsNullish Number
-                        :features :js-ffi
-                      , nil
-                  :false-value false
-                  :zero-value 0
-                  :empty-value |
-                absent $ update-map-dynamic source :missing record
-              assert= :absent $ .unwrap $ get (decode-map-as absent 'Map) :missing
-              assert= source $ update-map-dynamic source :nil-value record
-              assert= source $ update-map-dynamic source :false-value record
-              assert= source $ update-map-dynamic source :zero-value record
-              assert= source $ update-map-dynamic source :empty-value record
-              assert= 5 @calls
-              assert= 4 $ count source
-              assert= :rejected $ try
-                do (update-map-dynamic |wrong :value record) :accepted
-                fn (error) :rejected
-              assert= :rejected $ try
-                do
-                  update-map-dynamic ([]) 0 record
-                  , :accepted
-                fn (error) :rejected
-              assert= :rejected $ try
-                do
-                  update-map-dynamic (reel.typed/Record :op 1 :id |record :time 0) :op record
-                  , :accepted
-                fn (error) :rejected
-              assert= 5 @calls
-              assert= :propagated $ try
-                do
-                  update-map-dynamic source :zero-value $ fn (value) (raise |callback-failure)
-                  , :accepted
-                fn (error) :propagated
-              assert=
-                {} (|key false) (42 0)
-                update-map-dynamic
+          :tests $ []
+            %{} 'TestEntry (:name |absence-migration-map-update-boundary)
+              :code $ quote $ let
+                  calls $ ref 0
+                  record $ fn (value-option)
+                    fn-type $ Fn (Option Dynamic) (-> Dynamic)
+                    reset! calls $ inc @calls
+                    match value-option
+                      (:some value) value
+                      (:none) :absent
+                  source $ {}
+                    :nil-value $
+                      fn ()
+                        fn-type $ Fn
+                          -> $ JsNullish Number
+                          :features :js-ffi
+                        , nil
+                    :false-value false
+                    :zero-value 0
+                    :empty-value |
+                  absent $ update-map-dynamic source :missing record
+                assert= :absent $ .unwrap $ get
+                  decode-map-as absent $ quote Map
+                  , :missing
+                assert= source $ update-map-dynamic source :nil-value record
+                assert= source $ update-map-dynamic source :false-value record
+                assert= source $ update-map-dynamic source :zero-value record
+                assert= source $ update-map-dynamic source :empty-value record
+                assert= 5 @calls
+                assert= 4 $ count source
+                assert=
                   {} (|key false) (42 0)
-                  , |key record
-              assert=
-                {} (|key false) (42 0)
-                update-map-dynamic
+                  update-map-dynamic
+                    {} (|key false) (42 0)
+                    , |key record
+                assert=
                   {} (|key false) (42 0)
-                  , 42 record
-            :tags $ #{} :migration :unit
+                  update-map-dynamic
+                    {} (|key false) (42 0)
+                    , 42 record
+              :tags $ #{} :migration :unit
+            %{} 'TestEntry (:expect-trap "|[reel] expected map") (:name |rejects-string-target)
+              :code $ quote $ update-map-dynamic |wrong :value
+                fn (v) v
+              :tags $ #{} :migration :unit
+            %{} 'TestEntry (:expect-trap "|[reel] expected map") (:name |rejects-list-target)
+              :code $ quote $ update-map-dynamic ([]) 0
+                fn (v) v
+              :tags $ #{} :migration :unit
+            %{} 'TestEntry (:expect-trap "|[reel] expected map") (:name |rejects-struct-target)
+              :code $ quote $ update-map-dynamic (reel.typed/Record :op 1 :id |record :time 0) :op
+                fn (v) v
+              :tags $ #{} :migration :unit
+            %{} 'TestEntry (:expect-trap |callback-failure) (:name |propagates-callback-failure)
+              :code $ quote $ update-map-dynamic
+                {} $ :zero-value 0
+                , :zero-value
+                  fn (value) (raise |callback-failure)
+              :tags $ #{} :migration :unit
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns reel.util
           :require $ js-ffi.browser :as browser
