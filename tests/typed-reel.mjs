@@ -41,6 +41,7 @@ async function replayAttachedTests() {
     const features = new Set();
     const nativeCalls = [];
     const nativeFeatures = new Set();
+    const trapHelpers = [];
     for (const [index, item] of selected.tests.entries()) {
       const separator = item.id.indexOf("#");
       const owner = item.id.slice(0, separator);
@@ -48,7 +49,10 @@ async function replayAttachedTests() {
       const definition = JSON.parse(invoke(snapshot, "query", "def", owner, "--format", "json")).data;
       const test = definition.tests.find(test => test.name === name);
       assert.ok(test, `missing canonical AST for ${item.id}`);
-      const target = `${owner.slice(0, owner.indexOf("/"))}/&calcit:test:replay-${index}`;
+      const hasExpectTrap = test.expect_trap != null;
+      const helperName = hasExpectTrap ? `replay-trap-${index}` : `&calcit:test:replay-${index}`;
+      const ns = owner.slice(0, owner.indexOf("/"));
+      const target = `${ns}/${helperName}`;
       const schemaMap = definition.schema?.[0] === "{}" ? definition.schema
         : definition.schema?.find(node => Array.isArray(node) && node[0] === "{}");
       const ownerFeatures = schemaMap?.find(node => node[0] === ":features")?.[1]?.slice(1) ?? [];
@@ -62,7 +66,7 @@ async function replayAttachedTests() {
       }
       ownerFeatures.forEach(feature => features.add(feature));
       operations.push(["edit", "def", target, "--input-format", "json-ast", "--code",
-        JSON.stringify(["defn", target.split("/")[1], [], test.code, "&unit"])]);
+        JSON.stringify(["defn", helperName, [], test.code, "&unit"])]);
       operations.push(["edit", "schema", target, "--input-format", "json-ast", "--code",
         JSON.stringify([
           "Fn",
@@ -70,10 +74,14 @@ async function replayAttachedTests() {
           ...(ownerFeatures.length ? [[":features", ...ownerFeatures]] : []),
           ...(ownerOpen ? [ownerOpen] : []),
         ])]);
-      calls.push([target]);
-      if (!test.tags.includes("js-only")) {
-        nativeCalls.push([target]);
-        ownerFeatures.forEach(feature => nativeFeatures.add(feature));
+      if (hasExpectTrap) {
+        trapHelpers.push({ id: item.id, ns, exportName: `replay_trap_${index}`, expectTrap: test.expect_trap });
+      } else {
+        calls.push([target]);
+        if (!test.tags.includes("js-only")) {
+          nativeCalls.push([target]);
+          ownerFeatures.forEach(feature => nativeFeatures.add(feature));
+        }
       }
     }
     const entry = "reel.test-typed/replay-attached!";
@@ -96,10 +104,24 @@ async function replayAttachedTests() {
     invoke(snapshot, ...roots, "--emit-path", output, "js");
     // Generated core modules register traits globally; isolate this second graph
     // so its registration cannot replace implementations used by the main graph.
+    const trapChecks = JSON.stringify(trapHelpers.map(t => ({
+      ...t,
+      moduleUrl: pathToFileURL(join(output, `${t.ns}.mjs`)).href,
+    })));
     execFileSync(process.execPath, ["--input-type=module", "--eval",
-      `const tests = await import(${JSON.stringify(pathToFileURL(join(output, "reel.test-typed.mjs")).href)}); tests.replay_attached_$x_();`],
+      `import assert from "node:assert/strict";
+const tests = await import(${JSON.stringify(pathToFileURL(join(output, "reel.test-typed.mjs")).href)});
+tests.replay_attached_$x_();
+for (const trap of ${trapChecks}) {
+  const mod = await import(trap.moduleUrl);
+  assert.equal(typeof mod[trap.exportName], "function", "Missing trap replay export " + trap.exportName + " for " + trap.id);
+  assert.throws(() => mod[trap.exportName](), err => {
+    const message = String(err?.message ?? err);
+    return trap.expectTrap === true || trap.expectTrap === "" || message.includes(trap.expectTrap);
+  }, "Expected " + trap.id + " to trap with " + JSON.stringify(trap.expectTrap));
+}`],
       { timeout: 60000, stdio: "inherit" });
-    console.log(`typed Reel: ${nativeCalls.length} native / ${calls.length} generated JS canonical attached tests replayed (${calls.length - nativeCalls.length} JS-only)`);
+    console.log(`typed Reel: ${nativeCalls.length} native / ${calls.length} generated JS non-trap + ${trapHelpers.length} JS trap canonical attached tests replayed (${calls.length - nativeCalls.length} JS-only non-trap)`);
   } finally {
     try {
       assert.deepEqual(await readFile(canonical), before, "test replay must preserve canonical Snapshot bytes");
