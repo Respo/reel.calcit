@@ -51,7 +51,7 @@
                   Some $ {} $ :background-color (hsl 42 100 60)
                   , None
                 :on-click $ fn (e d!)
-                  hint-fn $ Fn respo.schema/RespoEvent
+                  fn-type $ Fn respo.schema/RespoEvent
                     Fn reel.app.updater/Op (-> Unit) (:features :io :state)
                     -> Unit
                     :features :io :state
@@ -60,7 +60,7 @@
               input $ {} (:placeholder "|Content of task") (:class-name css/input)
                 :value $ :text task
                 :on-input $ fn (e d!)
-                  hint-fn $ Fn respo.schema/RespoEvent
+                  fn-type $ Fn respo.schema/RespoEvent
                     Fn reel.app.updater/Op (-> Unit) (:features :io :state)
                     -> Unit
                     :features :io :state
@@ -73,7 +73,7 @@
                     :color :white
                     :border :none
                   :on-click $ fn (e d!)
-                    hint-fn $ Fn respo.schema/RespoEvent
+                    fn-type $ Fn respo.schema/RespoEvent
                       Fn reel.app.updater/Op (-> Unit) (:features :io :state)
                       -> Unit
                       :features :io :state
@@ -115,7 +115,7 @@
                 div ({})
                   input $ respo.schema/DomProps :placeholder (Some "|Task to add...") :value (Some state) :class-name (Some css/input) :on-input
                     Some $ fn (e d!)
-                      hint-fn $ Fn respo.schema/RespoEvent
+                      fn-type $ Fn respo.schema/RespoEvent
                         Fn *dispatch-op (-> Unit) (:features :io :state)
                         -> Unit
                         :features :io :state
@@ -123,7 +123,7 @@
                       , &unit
                     , :on-keydown $ Some
                       fn (e d!)
-                        hint-fn $ Fn respo.schema/RespoEvent
+                        fn-type $ Fn respo.schema/RespoEvent
                           Fn *dispatch-op (-> Unit) (:features :io :state)
                           -> Unit
                           :features :io :state
@@ -138,7 +138,7 @@
                   space-x 8
                   button
                     respo.schema/DomProps :class-name (Some css/button) :on-click $ Some $ fn (e d!)
-                      hint-fn $ Fn respo.schema/RespoEvent
+                      fn-type $ Fn respo.schema/RespoEvent
                         Fn *dispatch-op (-> Unit) (:features :io :state)
                         -> Unit
                         :features :io :state
@@ -149,7 +149,7 @@
                   space-x 8
                   button $ respo.schema/DomProps :inner-text (Some |Try) :class-name (Some css/button) :on-click $ Some
                     fn (e d!)
-                      hint-fn $ Fn respo.schema/RespoEvent
+                      fn-type $ Fn respo.schema/RespoEvent
                         Fn *dispatch-op (-> Unit) (:features :io :state)
                         -> Unit
                         :features :io :state
@@ -218,7 +218,7 @@
           :code $ quote $ defn main! () (calcit.js/load-console-formatter!) (render-app!)
             let
                 toggle! $ fn ()
-                  hint-fn $ Fn $ -> Unit
+                  fn-type $ Fn $ -> Unit
                   println |Dispatch! :reel/toggle
                   reset! *reel $ typed/apply-control updater
                     assert-type @*reel $ typed/State reel.app.updater/Op $ Map Tag reel.app.updater/DemoStoreField
@@ -456,7 +456,7 @@
                   edited $ updater initial (Op :states cursor "|合成输入🐈") |edit 100
                   cleared $ updater edited (Op :states cursor |) |clear 101
                   read-cursor-data $ fn (store)
-                    hint-fn $ Fn (Map Tag DemoStoreField) (-> String)
+                    fn-type $ Fn (Map Tag DemoStoreField) (-> String)
                     let
                         states $ decode-map-as
                           .unwrap $ get store :states
@@ -539,7 +539,7 @@
           :tests $ [] $ %{} 'TestEntry (:name |typed-record-and-mixed-action)
             :code $ quote $ let
                 ignore-control $ fn (_)
-                  hint-fn $ Fn reel.typed/Control $ -> Unit
+                  fn-type $ Fn reel.typed/Control $ -> Unit
                   , &unit
                 record $ assert-type ([] |typed-action |record-id) (List String)
                 row $ comp-record-item record false 1 ignore-control
@@ -562,7 +562,7 @@
                 reel.util/map-indexed-dynamic
                   prepend records $ respo.schema/state-value $ [] :base nil :base
                   fn (idx record)
-                    hint-fn $ Fn Number respo.schema/StateValue $ ->
+                    fn-type $ Fn Number respo.schema/StateValue $ ->
                       Tuple (JsNullish respo.schema/StateValue) respo.schema/Component
                     let
                         checked-record $ match record
@@ -583,15 +583,15 @@
           :tests $ [] $ %{} 'TestEntry (:name |legacy-record-keys-and-memo-identity)
             :code $ quote $ let
                 ignore-control $ fn (control)
-                  hint-fn $ Fn reel.typed/Control $ -> Unit
+                  fn-type $ Fn reel.typed/Control $ -> Unit
                   , &unit
                 element $ fn (node)
-                  hint-fn $ Fn respo.schema/RenderNode $ -> respo.schema/Element
+                  fn-type $ Fn respo.schema/RenderNode $ -> respo.schema/Element
                   match node
                     (:element value) value
                     _ $ raise |Expected-record-element
                 rows $ fn (records)
-                  hint-fn $ Fn (List respo.schema/StateValue)
+                  fn-type $ Fn (List respo.schema/StateValue)
                     -> $ List respo.schema/ChildPair
                   let
                       view $ comp-records records None ignore-control
@@ -600,7 +600,7 @@
                       list-element $ element $ .unwrap (:node list-pair)
                     :children list-element
                 component $ fn (pair)
-                  hint-fn $ Fn respo.schema/ChildPair $ -> respo.schema/Component
+                  fn-type $ Fn respo.schema/ChildPair $ -> respo.schema/Component
                   match
                     .unwrap $ :node pair
                     (:component value) value
@@ -621,7 +621,7 @@
                 assert=
                   [] (respo.memo/data-key :base) (respo.memo/data-key false) (respo.memo/data-key 0) (respo.memo/data-key |) (respo.memo/data-key 8) (respo.memo/data-key 7)
                   map first-rows $ fn (pair)
-                    hint-fn $ Fn respo.schema/ChildPair $ -> Dynamic
+                    fn-type $ Fn respo.schema/ChildPair $ -> Dynamic
                     :key pair
                 assert= 6 $ count first-rows
                 assert= true $ not $ identical? empty-first empty-next
@@ -678,7 +678,7 @@
           :doc "|Send a nominal Control to the callback. The app's Respo dispatch is not used, so it can keep accepting only the app's own Op."
           :code $ quote $ defn control-handler (control on-control)
             fn (event dispatch!)
-              hint-fn $ Fn respo.schema/RespoEvent
+              fn-type $ Fn respo.schema/RespoEvent
                 Fn *dispatch-op (-> Unit) (:features :io :state)
                 -> Unit
                 :features :io :state
@@ -958,7 +958,7 @@
                     Map respo.schema/StyleKey respo.schema/CssEntryValue
                 , :on-click $ Some $ if enabled? on-click
                   fn (e d!)
-                    hint-fn $ Fn respo.schema/RespoEvent
+                    fn-type $ Fn respo.schema/RespoEvent
                       Fn *dispatch-op (-> Unit) (:features :io :state)
                       -> Unit
                       :features :io :state
@@ -1015,7 +1015,7 @@
               :code $ quote $ let
                   updater $ fn (store op id time) (raise |Unexpected-updater-call)
                 assert= |base $ play-records |base
-                  (fn () (hint-fn (Fn (-> (JsNullish Number)) (:features :js-ffi))) nil)
+                  (fn () (fn-type (Fn (-> (JsNullish Number)) (:features :js-ffi))) nil)
                   , updater 0
               :tags $ #{} :legacy-boundary :unit
             %{} 'TestEntry
@@ -1037,7 +1037,7 @@
                 assert= :rejected $ try
                   do
                     play-records |base
-                      (fn () (hint-fn (Fn (-> (JsNullish Number)) (:features :js-ffi))) nil)
+                      (fn () (fn-type (Fn (-> (JsNullish Number)) (:features :js-ffi))) nil)
                       , updater 1
                     , :accepted
                   fn (error) :rejected
@@ -1056,7 +1056,7 @@
                     reset! calls $ inc @calls
                     , store
                   reject $ fn (record-list)
-                    hint-fn $ Fn (List T) (-> Unit) (:generics T)
+                    fn-type $ Fn (List T) (-> Unit) (:generics T)
                     assert= :rejected $ try
                       do (play-records |base record-list updater 1) :accepted
                       fn (error) :rejected
@@ -1064,7 +1064,7 @@
                 reject $ []
                 reject $ [] $
                   fn ()
-                    hint-fn $ Fn
+                    fn-type $ Fn
                       -> $ JsNullish Number
                       :features :js-ffi
                     , nil
@@ -1225,11 +1225,11 @@
               :code $ quote $ let
                   calls $ ref 0
                   updater $ fn (store op id time)
-                    hint-fn $ Fn Dynamic Dynamic Dynamic Dynamic $ -> Dynamic
+                    fn-type $ Fn Dynamic Dynamic Dynamic Dynamic $ -> Dynamic
                     reset! calls $ inc @calls
                     , store
                   js-nil $ fn ()
-                    hint-fn $ Fn
+                    fn-type $ Fn
                       -> $ JsNullish Number
                       :features :js-ffi
                     , nil
@@ -1267,7 +1267,7 @@
               :code $ quote $ let
                   calls $ ref 0
                   updater $ fn (store op id time)
-                    hint-fn $ Fn Dynamic Dynamic Dynamic Dynamic $ -> Dynamic
+                    fn-type $ Fn Dynamic Dynamic Dynamic Dynamic $ -> Dynamic
                     reset! calls $ inc @calls
                     str (decode-map-as store 'String) (decode-map-as op 'Number)
                   source $ {} (:base |base) (:store |base) (:stopped? false) (:extra |keep)
@@ -1334,7 +1334,7 @@
             %{} 'TestEntry (:name |legacy-refresh-checks-record-container)
               :code $ quote $ let
                   updater $ fn (store op id time)
-                    hint-fn $ Fn String Number String Number $ -> String
+                    fn-type $ Fn String Number String Number $ -> String
                     str store op
                 assert= |next $ reel.schema/require-field
                   refresh-reel
@@ -1344,7 +1344,7 @@
                       :stopped? false
                       :pointer $
                         fn ()
-                          hint-fn $ Fn
+                          fn-type $ Fn
                             -> $ JsNullish Number
                             :features :js-ffi
                           , nil
@@ -1358,7 +1358,7 @@
                       :stopped? false
                       :pointer $
                         fn ()
-                          hint-fn $ Fn
+                          fn-type $ Fn
                             -> $ JsNullish Number
                             :features :js-ffi
                           , nil
@@ -1370,7 +1370,7 @@
                       {} (:base |base) (:store |base)
                         :records $
                           fn ()
-                            hint-fn $ Fn
+                            fn-type $ Fn
                               -> $ JsNullish Number
                               :features :js-ffi
                             , nil
@@ -1378,21 +1378,21 @@
                         :stopped? false
                         :pointer $
                           fn ()
-                            hint-fn $ Fn
+                            fn-type $ Fn
                               -> $ JsNullish Number
                               :features :js-ffi
                             , nil
                       , |next updater
                     , |unexpected-success
                   fn (error)
-                    hint-fn $ Fn String $ -> String
+                    fn-type $ Fn String $ -> String
                     , error
               :tags $ #{} :unit
             %{} 'TestEntry
               :name |legacy-refresh-preserves-mixed-map-and-nominal-root
               :code $ quote $ let
                   updater $ fn (store op id time)
-                    hint-fn $ Fn String Number String Number $ -> String
+                    fn-type $ Fn String Number String Number $ -> String
                     str store op
                   source $ {} (|extra 1) (42 false)
                     :records $ []
@@ -1472,30 +1472,30 @@
                 let ()
                   checked-records $
                     fn ()
-                      hint-fn $ Fn
+                      fn-type $ Fn
                         -> $ JsNullish Number
                         :features :js-ffi
                       , nil
                   , |unexpected-success
                 fn (error)
-                  hint-fn $ Fn String $ -> String
+                  fn-type $ Fn String $ -> String
                   , error
               assert= "|Reel records must be a List" $ try
                 let () (checked-records 1) |unexpected-success
                 fn (error)
-                  hint-fn $ Fn String $ -> String
+                  fn-type $ Fn String $ -> String
                   , error
               assert= "|Reel records must be a List" $ try
                 let ()
                   checked-records $ {}
                   , |unexpected-success
                 fn (error)
-                  hint-fn $ Fn String $ -> String
+                  fn-type $ Fn String $ -> String
                   , error
               assert= "|Reel records must be a List" $ try
                 let () (checked-records None) |unexpected-success
                 fn (error)
-                  hint-fn $ Fn String $ -> String
+                  fn-type $ Fn String $ -> String
                   , error
             :tags $ #{} :unit
         'field-option $ %{} 'CodeEntry
@@ -1535,7 +1535,7 @@
                   source $ {}
                     :nil-value $
                       fn ()
-                        hint-fn $ Fn
+                        fn-type $ Fn
                           -> $ JsNullish Number
                           :features :js-ffi
                         , nil
@@ -1564,7 +1564,7 @@
                   do
                     field-option
                         fn ()
-                          hint-fn $ Fn
+                          fn-type $ Fn
                             -> $ JsNullish Number
                             :features :js-ffi
                           , nil
@@ -1596,7 +1596,7 @@
               assert= 1 $ field-or
                 {} $ :a $
                   fn ()
-                    hint-fn $ Fn
+                    fn-type $ Fn
                       -> $ JsNullish Number
                       :features :js-ffi
                     , nil
@@ -1622,7 +1622,7 @@
             :code $ quote $ do
               assert= false $ legacy-truthy? $
                 fn ()
-                  hint-fn $ Fn
+                  fn-type $ Fn
                     -> $ JsNullish Number
                     :features :js-ffi
                   , nil
@@ -1650,7 +1650,7 @@
               assert= None $ pointer-of $ {}
                 :pointer $
                   fn ()
-                    hint-fn $ Fn
+                    fn-type $ Fn
                       -> $ JsNullish Number
                       :features :js-ffi
                     , nil
@@ -1807,7 +1807,7 @@
           :code $ quote $ defn main! ()
             let
                 updater $ fn (store op id time)
-                  hint-fn $ Fn String Number String Number $ -> String
+                  fn-type $ Fn String Number String Number $ -> String
                   str store op
                 initial $ assert-type (typed/new-reel |base) (typed/State Number String)
                 live $ typed/record-op updater initial 5 |one 10
@@ -1890,7 +1890,7 @@
           :tests $ [] $ %{} 'TestEntry (:name |dispatch-equivalence)
             :code $ quote $ let
                 updater $ fn (store op id time)
-                  hint-fn $ Fn String Number String Number $ -> String
+                  fn-type $ Fn String Number String Number $ -> String
                   str store op
                 live $ record-op updater
                   record-op updater
@@ -1920,7 +1920,7 @@
                   tag $ &enum:nth op 0
                   arity $ &enum:count op
                   read-num $ fn ()
-                    hint-fn $ Fn $ -> (Option Number)
+                    fn-type $ Fn $ -> (Option Number)
                     if (&= arity 2)
                       match
                         try-parse-cirru-list $ format-cirru-edn op
@@ -2026,7 +2026,7 @@
           :tests $ [] $ %{} 'TestEntry (:name |paused-and-live-merge)
             :code $ quote $ let
                 updater $ fn (store op id time)
-                  hint-fn $ Fn String Number String Number $ -> String
+                  fn-type $ Fn String Number String Number $ -> String
                   str store op
                 live $ record-op updater
                   record-op updater
@@ -2080,7 +2080,7 @@
         'play-records $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn play-records (updater base records limit)
             foldl (&list:slice records 0 limit) base $ fn (store record)
-              hint-fn $ Fn Store (reel.typed/Record Op) (-> Store)
+              fn-type $ Fn Store (reel.typed/Record Op) (-> Store)
               updater store (:op record) (:id record) (:time record)
           :examples $ []
           :schema $ quote $ Fn
@@ -2091,7 +2091,7 @@
           :tests $ [] $ %{} 'TestEntry (:name |replay-prefix)
             :code $ quote $ let
                 updater $ fn (store op id time)
-                  hint-fn $ Fn String Number String Number $ -> String
+                  fn-type $ Fn String Number String Number $ -> String
                   str store op
                 records $ [] (new-record 5 |id-1 100) (new-record 7 |id-2 200)
               do
@@ -2117,7 +2117,7 @@
           :tests $ [] $ %{} 'TestEntry (:name |recall-queue-resume)
             :code $ quote $ let
                 updater $ fn (store op id time)
-                  hint-fn $ Fn String Number String Number $ -> String
+                  fn-type $ Fn String Number String Number $ -> String
                   str store op
                 live $ record-op updater
                   assert-type (new-reel |base) (State Number String)
@@ -2157,7 +2157,7 @@
           :tests $ [] $ %{} 'TestEntry (:name |live-and-paused)
             :code $ quote $ let
                 updater $ fn (store op id time)
-                  hint-fn $ Fn String Number String Number $ -> String
+                  fn-type $ Fn String Number String Number $ -> String
                   str store op
                 initial $ assert-type (new-reel |base) (State Number String)
                 live $ record-op updater initial 5 |id-1 100
@@ -2223,7 +2223,7 @@
           :tests $ [] $ %{} 'TestEntry (:name |reset-and-refresh)
             :code $ quote $ let
                 updater $ fn (store op id time)
-                  hint-fn $ Fn String Number String Number $ -> String
+                  fn-type $ Fn String Number String Number $ -> String
                   str store op
                 initial $ assert-type (new-reel |base) (State Number String)
                 live $ record-op updater (record-op updater initial 5 |one 10) 7 |two 20
@@ -2285,7 +2285,7 @@
           :tests $ [] $ %{} 'TestEntry (:name |stepping-and-removal)
             :code $ quote $ let
                 updater $ fn (store op id time)
-                  hint-fn $ Fn String Number String Number $ -> String
+                  fn-type $ Fn String Number String Number $ -> String
                   str store op
                 one $ record-op updater
                   assert-type (new-reel |base) (State Number String)
@@ -2330,7 +2330,7 @@
               &map:assoc :store $ respo.schema/state-value $ :store reel
               &map:assoc :records $ respo.schema/state-value $ map (:records reel)
                 fn (record)
-                  hint-fn $ Fn (typed/Record Op)
+                  fn-type $ Fn (typed/Record Op)
                     -> $ Tuple Op String Number
                   [] (:op record) (:id record) (:time record)
               &map:assoc :pointer $ respo.schema/state-value $ :pointer reel
@@ -2440,7 +2440,7 @@
         'listen-devtools! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn listen-devtools! (keyboard on-control)
             listen-devtools-toggle! keyboard $ fn ()
-              hint-fn $ Fn (-> Unit) (:features :io :state)
+              fn-type $ Fn (-> Unit) (:features :io :state)
               on-control $ reel.typed/Control :toggle
           :examples $ []
           :schema $ quote $ Fn String
@@ -2476,12 +2476,12 @@
                 assert= ([])
                   map-indexed-dynamic ([])
                     fn (i x)
-                      hint-fn $ Fn Number Number $ -> Number
+                      fn-type $ Fn Number Number $ -> Number
                       + i x
                 assert= ([] 10 21)
                   map-indexed-dynamic ([] 10 20)
                     fn (i x)
-                      hint-fn $ Fn Number Number $ -> Number
+                      fn-type $ Fn Number Number $ -> Number
                       + i x
               :tags $ #{} :unit
             %{} 'TestEntry (:name |preserves-indexed-member-result-types)
@@ -2552,7 +2552,7 @@
               assert= "|unexpected none" $ try
                 let () (unwrap-option None) |unexpected-success
                 fn (error)
-                  hint-fn $ Fn String $ -> String
+                  fn-type $ Fn String $ -> String
                   , error
             :tags $ #{} :unit
         'update-map-dynamic $ %{} 'CodeEntry
@@ -2578,7 +2578,7 @@
             :code $ quote $ let
                 calls $ ref 0
                 record $ fn (value-option)
-                  hint-fn $ Fn (Option Dynamic) (-> Dynamic)
+                  fn-type $ Fn (Option Dynamic) (-> Dynamic)
                   reset! calls $ inc @calls
                   match value-option
                     (:some value) value
@@ -2586,7 +2586,7 @@
                 source $ {}
                   :nil-value $
                     fn ()
-                      hint-fn $ Fn
+                      fn-type $ Fn
                         -> $ JsNullish Number
                         :features :js-ffi
                       , nil
