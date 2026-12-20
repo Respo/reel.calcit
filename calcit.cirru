@@ -386,13 +386,10 @@
                 .assoc store :tasks $ .filter (read-tasks store)
                   fn (task)
                     not= id $ :id task
-              _ $ do
-                host/console-warn! $ str "|Unknown op" op
-                , store
+              _ store
           :examples $ []
           :schema $ quote $ Fn (Map Tag DemoStoreField) Op String Number
             -> $ Map Tag DemoStoreField
-            :features :js-ffi
           :tests $ []
             %{} 'TestEntry
               :name |demo-task-operations-preserve-id-order-and-input
@@ -478,9 +475,7 @@
               :tags $ #{} :regression :unit
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns reel.app.updater
-          :require
-            respo.cursor :refer $ update-state-tree
-            js-ffi.shared :as host
+          :require $ respo.cursor :refer $ update-state-tree
     'reel.comp.records $ %{} 'FileEntry
       :defs $ {}
         'ActionEntryPart $ %{} 'CodeEntry
