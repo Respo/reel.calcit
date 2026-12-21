@@ -55,6 +55,13 @@ updater。真正回放时先检查外层 List，首项 Option 缺失使用原空
 共享测试在 native / 生成 JS 重放这些行为。未知泛型 Struct 的动态字段写入
 不因此获得证明；该出口暂保留旧操作，不能记为旧 API 退场完成。
 
+## 旧 `reel.core/reel-updater` 的回调边界
+
+旧 `reel.core/reel-updater` 的签名为 `Fn Updater Reel Op (-> (Map Tag respo.schema/StateValue))` 并带有 `(:open :decode)`，它面向历史动态 Map 消费者，无法在静态上建立 `Store` 与 `Op` 之间的类型关联。若下游业务 `updater` 已有具名 `Map`/`Enum` 签名：
+
+- 短期留在旧接口时，在调用 `reel-updater` 的单一入口做受检解码后再转交给业务 `updater`，不把业务 `updater` 自身放宽为 `Dynamic`。
+- 长期建议迁往 `reel.typed/record-op` 与 `reel.typed/apply-control`：`State<Op, Store>` 会保留 `Store` 与 `Op` 的泛型关系，同时允许 `Store` 先保持旧 `Map` 结构。
+
 ## 验证入口
 
 定义旁的共享 `:tests` 验证 pointer、Record 转换、旧字段值和非法短记录；

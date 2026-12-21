@@ -193,6 +193,8 @@ Option 字段迁移。本 PR 仅协调依赖和元数据，运行算法与操作
 
 refresh-reel 的旧兼容写入仍支持受检 Struct 与混合键 Map，不为消除调用而伪造 Tag-only 输入。typed API 更适合新应用；兼容入口未完成下游退场前不删除。具体合同见 [缺失值与旧展示边界](docs/option-boundaries.md)。
 
+对于仍使用旧 `reel.core/reel-updater` 的 Map 消费者，其公开回调边界标记为 `(:open :decode)`（内部按开放状态值调用业务 `updater`）。需要严格静态检查的应用应在单一旧入口处做受检解码后再调用具名业务 `updater`，或迁移到 `reel.typed`（`State<AppOp, AppStore>` 允许 `AppStore` 先保留 `Map` 再逐步收紧）。
+
 ## 推荐的 typed API
 
 `reel.typed` 提供名义类型 `State<Op,Store>`、`Record<Op>` 和控制消息类型
@@ -256,6 +258,21 @@ quote $ Ref $ reel.typed/State app.schema/AppOp app.schema/AppStore
 
 这里的 `AppStore` 必须是应用实际 store 类型，不要求把旧业务 Map 伪造为新 Struct。
 记录产生后，`Record<AppOp>` 和 updater 的输入/返回关系继续接受原严格检查。
+
+### 为什么 typed updater 必须是纯函数（含诊断副作用迁移）
+
+`reel.typed` 的所有回放与记录入口（`record-op`、`apply-control`、`recall`、`resume`、`step`、`merge-reel`、`refresh`、`play-records`、`remove-current`）**有意要求纯函数 updater**：
+
+```cirru.no-check
+Fn Store Op String Number (-> Store)
+```
+
+函数签名不包含 `:io` 或 `:state` 效果。原因在于 `recall`、`resume`、`step`、`merge-reel` 与热更新 `refresh` 都会按历史前缀重放已记录的操作；若 `updater` 内部包含日志、网络或外部状态写入，时间旅行与热更新会重复触发这些副作用，破坏回放确定性。
+
+当应用从旧版迁移遇到 `E_FN_ARG_TYPE_MISMATCH`（updater 实际带有 `(:features :io)`）时，不要通过放宽 `reel.typed` 签名、删除诊断或插入 `unsafe-coerce` 来绕过，而应把诊断副作用外移到进入 `record-op` 之前的受检边界：
+
+1. **未知操作或非法载荷日志**：在 `dispatch!`（或消息解码入口）完成输入校验与 `println` / `console-warn!` 诊断，只有已验证的具名 `AppOp` 才交给 `reel.typed/record-op`；内部的 `updater` 对封闭的 `AppOp` 做纯函数穷尽 `match`（可参考本仓库 `reel.app.main/dispatch!` 与 `reel.app.updater/updater`）。
+2. **组件状态树更新**：避免在纯 `updater` 内调用会在非法输入时输出日志的动态辅助函数（例如带 `:io` 日志的 `respo.cursor/update-state-tree-merge`）。应在 `dispatch!` 边界先校验/解码状态变更并记录诊断，或在 `updater` 内使用已类型化载荷配合纯 `update-state-tree` / `Map` 更新。
 
 ## 渲染、watch 和旧展示边界
 
