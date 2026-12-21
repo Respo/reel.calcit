@@ -1853,7 +1853,8 @@
             :merged? Bool
           :examples $ []
           :schema $ quote StructDef
-        'apply-control $ %{} 'CodeEntry (:doc |)
+        'apply-control $ %{} 'CodeEntry
+          :doc "|Apply a typed Reel `Control` action (`:toggle`, `:recall`, `:run`, `:step`, `:merge`, `:reset`, `:remove`). Requires a pure `updater` (`Fn Store Op String Number (-> Store)`) so replaying history is deterministic and never re-executes `:io` side effects."
           :code $ quote $ defn apply-control (updater reel control)
             match control
               (:toggle) (toggle-display reel)
@@ -2135,7 +2136,8 @@
                   , .none?
                 assert= |base5 $ :store $ recall updater running 1
                 assert= |base57 $ :store $ recall updater running 2
-        'record-op $ %{} 'CodeEntry (:doc |)
+        'record-op $ %{} 'CodeEntry
+          :doc "|Record a business operation into typed Reel state. The updater MUST be a pure function `Fn Store Op String Number (-> Store)` (no `:io` or `:state` features), because history controls (`recall`, `resume`, `step`, `merge-reel`, `refresh`) replay recorded operations; keep diagnostic logging and unknown-op validation at the `dispatch!` boundary before calling `record-op`."
           :code $ quote $ defn record-op (updater reel op op-id op-time)
             let
                 record $ new-record op op-id op-time
