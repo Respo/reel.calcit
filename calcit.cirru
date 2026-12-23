@@ -544,6 +544,11 @@
           :tests $ []
             %{} 'TestEntry (:name |legacy-record-keys-and-memo-identity)
               :code $ quote $ let
+                  js-nil $ fn ()
+                    fn-type $ Fn
+                      -> $ JsNullish Number
+                      :features :js-ffi
+                    , nil
                   ignore-control $ fn (control)
                     fn-type $ Fn reel.typed/Control $ -> Unit
                     , &unit
@@ -571,19 +576,19 @@
                     respo.schema/state-value $ [] false
                     respo.schema/state-value $ [] 0
                     respo.schema/state-value $ [] |
-                    respo.schema/state-value $ [] nil |nil-id 8
+                    respo.schema/state-value $ [] (js-nil) |nil-id 8
                     respo.schema/state-value $ [] :op |id 7
                 respo.core/clear-cache!
                 respo.memo/begin-memo-frame!
                 let
                     first-rows $ rows records
                     next-rows $ rows records
-                    empty-first $ memo-comp-by nil comp-record-item ([]) false 1 ignore-control
-                    empty-next $ memo-comp-by nil comp-record-item ([]) false 1 ignore-control
+                    empty-first $ memo-comp-by (js-nil) comp-record-item ([]) false 1 ignore-control
+                    empty-next $ memo-comp-by (js-nil) comp-record-item ([]) false 1 ignore-control
                   assert=
                     [] (respo.memo/data-key :base) (respo.memo/data-key false) (respo.memo/data-key 0) (respo.memo/data-key |) (respo.memo/data-key 8) (respo.memo/data-key 7)
                     map first-rows $ fn (pair)
-                      fn-type $ Fn respo.schema/ChildPair $ -> Dynamic
+                      fn-type $ Fn respo.schema/ChildPair (-> Dynamic) (:open :decode)
                       :key pair
                   assert= 6 $ count first-rows
                   assert= true $ not $ identical? empty-first empty-next
@@ -613,7 +618,9 @@
                   assert= true $ .includes? html "|<span data-comp=\"comp-action\">:op</span>"
                 assert=
                   respo.render.html/make-string $ comp-record-item ([]) false 1 ignore-control
-                  respo.render.html/make-string $ comp-record-item ([] nil) false 1 ignore-control
+                  respo.render.html/make-string $ comp-record-item
+                    [] $ js-nil
+                    , false 1 ignore-control
               :tags $ #{} :js-only :legacy-boundary :unit
             %{} 'TestEntry (:expect-trap true) (:name |rejects-empty-record-tuple)
               :code $ quote $ let
@@ -626,11 +633,16 @@
               :tags $ #{} :js-only :legacy-boundary :unit
             %{} 'TestEntry (:expect-trap true) (:name |rejects-nil-only-record-tuple)
               :code $ quote $ let
+                  js-nil $ fn ()
+                    fn-type $ Fn
+                      -> $ JsNullish Number
+                      :features :js-ffi
+                    , nil
                   ignore-control $ fn (control)
                     fn-type $ Fn reel.typed/Control $ -> Unit
                     , &unit
                 respo.memo/with-memo-frame $ fn () $ comp-records
-                  [] $ respo.schema/state-value $ [] nil
+                  [] $ respo.schema/state-value $ [] (js-nil)
                   , None ignore-control
               :tags $ #{} :js-only :legacy-boundary :unit
             %{} 'TestEntry (:expect-trap "|Reel record must be a List") (:name |rejects-non-list-record-item)
@@ -682,11 +694,11 @@
         'literal? $ %{} 'CodeEntry
           :code $ quote $ defn literal? (x)
             or
-              result:ok? $ try-decode-map-as x Tag
-              result:ok? $ try-decode-map-as x Number
-              result:ok? $ try-decode-map-as x String
-              result:ok? $ try-decode-map-as x Symbol
-              result:ok? $ try-decode-map-as x Bool
+              .ok? $ try-decode-map-as x Tag
+              .ok? $ try-decode-map-as x Number
+              .ok? $ try-decode-map-as x String
+              .ok? $ try-decode-map-as x Symbol
+              .ok? $ try-decode-map-as x Bool
           :schema $ quote $ Fn T (-> Bool) (:generics T) (:features :js-ffi)
         'on-recall $ %{} 'CodeEntry
           :code $ quote $ defn on-recall (idx on-control)
@@ -950,7 +962,9 @@
             %{} 'TestEntry
               :name |zero-pointer-does-not-consume-records-or-call-updater
               :code $ quote $ let
-                  updater $ fn (store op id time) (raise |Unexpected-updater-call)
+                  updater $ fn (store op id time)
+                    fn-type $ Fn Dynamic Dynamic Dynamic Dynamic (-> Dynamic) (:open :decode)
+                    raise |Unexpected-updater-call
                 assert= |base $ play-records |base
                   (fn () (fn-type (Fn (-> (JsNullish Number)) (:features :js-ffi))) nil)
                   , updater 0
@@ -959,7 +973,9 @@
               :name |legacy-tuples-replay-in-order-and-do-not-mutate-input
               :code $ quote $ let
                   records $ [] ([] 5 |a 10) ([] 7 |b 20)
-                  updater $ fn (store op id time) (str store |/ op |: id |@ time)
+                  updater $ fn (store op id time)
+                    fn-type $ Fn Dynamic Dynamic Dynamic Dynamic (-> Dynamic) (:open :decode)
+                    str store |/ op |: id |@ time
                 assert= |base/5:a@10/7:b@20 $ play-records |base records updater 2
                 assert=
                   [] ([] 5 |a 10) ([] 7 |b 20)
@@ -967,24 +983,32 @@
               :tags $ #{} :legacy-boundary :unit
             %{} 'TestEntry (:expect-trap "|Reel records must be a List") (:name |rejects-nil-record-container)
               :code $ quote $ let
-                  updater $ fn (store op id time) (raise |Unexpected-updater-call)
+                  updater $ fn (store op id time)
+                    fn-type $ Fn Dynamic Dynamic Dynamic Dynamic (-> Dynamic) (:open :decode)
+                    raise |Unexpected-updater-call
                 play-records |base
                   (fn () (fn-type (Fn (-> (JsNullish Number)) (:features :js-ffi))) nil)
                   , updater 1
               :tags $ #{} :legacy-boundary :unit
             %{} 'TestEntry (:expect-trap "|Reel record must be a List") (:name |rejects-non-list-record-entry)
               :code $ quote $ let
-                  updater $ fn (store op id time) (raise |Unexpected-updater-call)
+                  updater $ fn (store op id time)
+                    fn-type $ Fn Dynamic Dynamic Dynamic Dynamic (-> Dynamic) (:open :decode)
+                    raise |Unexpected-updater-call
                 play-records |base ([] 42) updater 1
               :tags $ #{} :legacy-boundary :unit
             %{} 'TestEntry (:expect-trap true) (:name |rejects-empty-record-list)
               :code $ quote $ let
-                  updater $ fn (store op id time) (raise |Unexpected-updater-call)
+                  updater $ fn (store op id time)
+                    fn-type $ Fn Dynamic Dynamic Dynamic Dynamic (-> Dynamic) (:open :decode)
+                    raise |Unexpected-updater-call
                 play-records |base ([]) updater 1
               :tags $ #{} :legacy-boundary :unit
             %{} 'TestEntry (:expect-trap "|Reel record must be a List") (:name |rejects-nil-record-item)
               :code $ quote $ let
-                  updater $ fn (store op id time) (raise |Unexpected-updater-call)
+                  updater $ fn (store op id time)
+                    fn-type $ Fn Dynamic Dynamic Dynamic Dynamic (-> Dynamic) (:open :decode)
+                    raise |Unexpected-updater-call
                 play-records |base
                   [] $
                     fn ()
@@ -996,36 +1020,48 @@
               :tags $ #{} :legacy-boundary :unit
             %{} 'TestEntry (:expect-trap "|Reel record must be a List") (:name |rejects-false-record-item)
               :code $ quote $ let
-                  updater $ fn (store op id time) (raise |Unexpected-updater-call)
+                  updater $ fn (store op id time)
+                    fn-type $ Fn Dynamic Dynamic Dynamic Dynamic (-> Dynamic) (:open :decode)
+                    raise |Unexpected-updater-call
                 play-records |base ([] false) updater 1
               :tags $ #{} :legacy-boundary :unit
             %{} 'TestEntry (:expect-trap "|Reel record must be a List") (:name |rejects-zero-record-item)
               :code $ quote $ let
-                  updater $ fn (store op id time) (raise |Unexpected-updater-call)
+                  updater $ fn (store op id time)
+                    fn-type $ Fn Dynamic Dynamic Dynamic Dynamic (-> Dynamic) (:open :decode)
+                    raise |Unexpected-updater-call
                 play-records |base ([] 0) updater 1
               :tags $ #{} :legacy-boundary :unit
             %{} 'TestEntry (:expect-trap "|Reel record must be a List") (:name |rejects-empty-string-record-item)
               :code $ quote $ let
-                  updater $ fn (store op id time) (raise |Unexpected-updater-call)
+                  updater $ fn (store op id time)
+                    fn-type $ Fn Dynamic Dynamic Dynamic Dynamic (-> Dynamic) (:open :decode)
+                    raise |Unexpected-updater-call
                 play-records |base ([] |) updater 1
               :tags $ #{} :legacy-boundary :unit
             %{} 'TestEntry (:expect-trap true) (:name |rejects-empty-tuple-record-item)
               :code $ quote $ let
-                  updater $ fn (store op id time) (raise |Unexpected-updater-call)
+                  updater $ fn (store op id time)
+                    fn-type $ Fn Dynamic Dynamic Dynamic Dynamic (-> Dynamic) (:open :decode)
+                    raise |Unexpected-updater-call
                 play-records |base
                   [] $ []
                   , updater 1
               :tags $ #{} :legacy-boundary :unit
             %{} 'TestEntry (:expect-trap true) (:name |rejects-one-item-tuple-record-item)
               :code $ quote $ let
-                  updater $ fn (store op id time) (raise |Unexpected-updater-call)
+                  updater $ fn (store op id time)
+                    fn-type $ Fn Dynamic Dynamic Dynamic Dynamic (-> Dynamic) (:open :decode)
+                    raise |Unexpected-updater-call
                 play-records |base
                   [] $ [] :op
                   , updater 1
               :tags $ #{} :legacy-boundary :unit
             %{} 'TestEntry (:expect-trap true) (:name |rejects-two-item-tuple-record-item)
               :code $ quote $ let
-                  updater $ fn (store op id time) (raise |Unexpected-updater-call)
+                  updater $ fn (store op id time)
+                    fn-type $ Fn Dynamic Dynamic Dynamic Dynamic (-> Dynamic) (:open :decode)
+                    raise |Unexpected-updater-call
                 play-records |base
                   [] $ [] :op |id
                   , updater 1
@@ -1175,7 +1211,7 @@
               :code $ quote $ let
                   calls $ ref 0
                   updater $ fn (store op id time)
-                    fn-type $ Fn Dynamic Dynamic Dynamic Dynamic $ -> Dynamic
+                    fn-type $ Fn Dynamic Dynamic Dynamic Dynamic (-> Dynamic) (:open :decode) (:features :state)
                     reset! calls $ inc @calls
                     , store
                   js-nil $ fn ()
@@ -1202,7 +1238,7 @@
               :code $ quote $ let
                   calls $ ref 0
                   updater $ fn (store op id time)
-                    fn-type $ Fn Dynamic Dynamic Dynamic Dynamic $ -> Dynamic
+                    fn-type $ Fn Dynamic Dynamic Dynamic Dynamic (-> Dynamic) (:open :decode) (:features :state)
                     reset! calls $ inc @calls
                     str
                       decode-map-as store $ quote String
@@ -1222,10 +1258,10 @@
                 assert= 1 $ count records
                 assert= 3 $ count record
                 assert= 5 $ .unwrap $ first record
-                assert= true $ result:ok? $ try-decode-map-as
+                assert= true $ .ok? $ try-decode-map-as
                   .unwrap $ nth record 1
                   quote String
-                assert= true $ result:ok? $ try-decode-map-as
+                assert= true $ .ok? $ try-decode-map-as
                   .unwrap $ nth record 2
                   quote Number
                 assert= |base $ reel.schema/require-field source :store
@@ -1236,7 +1272,7 @@
             %{} 'TestEntry (:expect-trap true) (:name |rejects-control-without-records)
               :code $ quote $ let
                   updater $ fn (store op id time)
-                    fn-type $ Fn Dynamic Dynamic Dynamic Dynamic $ -> Dynamic
+                    fn-type $ Fn Dynamic Dynamic Dynamic Dynamic (-> Dynamic) (:open :decode)
                     raise |Unexpected-updater-call
                 reel-updater updater
                   {} $ :display? false
@@ -1245,7 +1281,7 @@
             %{} 'TestEntry (:expect-trap "|Reel records must be a List") (:name |rejects-control-with-non-list-records)
               :code $ quote $ let
                   updater $ fn (store op id time)
-                    fn-type $ Fn Dynamic Dynamic Dynamic Dynamic $ -> Dynamic
+                    fn-type $ Fn Dynamic Dynamic Dynamic Dynamic (-> Dynamic) (:open :decode)
                     raise |Unexpected-updater-call
                 reel-updater updater
                   {} $ :records false
@@ -1255,9 +1291,10 @@
               :code $ quote $ let
                   source $ {} (:base |base) (:store |base) (:stopped? false) (:extra |keep)
                     :records $ []
-                reel-updater
-                  fn (store op id time) (raise |callback-failure)
-                  , source 5
+                  updater $ fn (store op id time)
+                    fn-type $ Fn Dynamic Dynamic Dynamic Dynamic (-> Dynamic) (:open :decode)
+                    raise |callback-failure
+                reel-updater updater source 5
               :tags $ #{} :js-only :legacy-boundary :unit
         'refresh-reel $ %{} 'CodeEntry
           :code $ quote $ defn refresh-reel (reel base updater)
@@ -1540,7 +1577,7 @@
               (:ok b) b
               (:err _)
                 not $ or (nil? value)
-                  result:ok? $ try-decode-map-as value Unit
+                  .ok? $ try-decode-map-as value Unit
           :schema $ quote $ Fn Value (-> Bool) (:generics Value) (:open :reflect)
           :tests $ [] $ %{} 'TestEntry (:name |legacy-values)
             :code $ quote $ do
@@ -2453,7 +2490,7 @@
               :code $ quote $ let
                   calls $ ref 0
                   record $ fn (value-option)
-                    fn-type $ Fn (Option Dynamic) (-> Dynamic)
+                    fn-type $ Fn (Option Dynamic) (-> Dynamic) (:open :decode) (:features :state)
                     reset! calls $ inc @calls
                     match value-option
                       (:some value) value
@@ -2491,21 +2528,29 @@
               :tags $ #{} :migration :unit
             %{} 'TestEntry (:expect-trap "|[reel] expected map") (:name |rejects-string-target)
               :code $ quote $ update-map-dynamic |wrong :value
-                fn (v) v
+                fn (v)
+                  fn-type $ Fn (Option Dynamic) (-> Dynamic) (:open :decode)
+                  , v
               :tags $ #{} :migration :unit
             %{} 'TestEntry (:expect-trap "|[reel] expected map") (:name |rejects-list-target)
               :code $ quote $ update-map-dynamic ([]) 0
-                fn (v) v
+                fn (v)
+                  fn-type $ Fn (Option Dynamic) (-> Dynamic) (:open :decode)
+                  , v
               :tags $ #{} :migration :unit
             %{} 'TestEntry (:expect-trap "|[reel] expected map") (:name |rejects-struct-target)
               :code $ quote $ update-map-dynamic (reel.typed/Record :op 1 :id |record :time 0) :op
-                fn (v) v
+                fn (v)
+                  fn-type $ Fn (Option Dynamic) (-> Dynamic) (:open :decode)
+                  , v
               :tags $ #{} :migration :unit
             %{} 'TestEntry (:expect-trap |callback-failure) (:name |propagates-callback-failure)
               :code $ quote $ update-map-dynamic
                 {} $ :zero-value 0
                 , :zero-value
-                  fn (value) (raise |callback-failure)
+                  fn (value)
+                    fn-type $ Fn (Option Dynamic) (-> Dynamic) (:open :decode)
+                    raise |callback-failure
               :tags $ #{} :migration :unit
       :ns $ %{} 'NsEntry $ :code
         quote $ ns reel.util $ :require (js-ffi.browser :as browser)
