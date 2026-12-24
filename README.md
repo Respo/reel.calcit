@@ -2,6 +2,8 @@
 
 Reel 为 Respo 应用记录操作、回溯状态，并在热更新后重放历史。新应用推荐 typed API，旧 Map API 保留。Demo：<http://repo.respo-mvc.org/reel.calcit/>。
 
+在 [Calcit Viewer](https://repo.calcit-lang.org/calcit-viewer/?repo=Respo/reel.calcit) 中在线浏览 `calcit.cirru` 源码。
+
 ## 0.11.21 候选：Calcit 0.62.0-alpha.6
 
 源码构建需要 Calcit / `@calcit/procs` 0.62.0-alpha.6、正式 Respo 0.20.13 和 JS-FFI 0.2.44。已适配 Typed Core JS 代码生成，typed 和旧 Map 接口保持不变；正式 tag 发布后请同步依赖、重新安装并重新生成 JS。
