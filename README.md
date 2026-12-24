@@ -2,7 +2,7 @@
 
 Reel 为 Respo 应用记录操作、回溯状态，并在热更新后重放历史。新应用推荐 typed API，旧 Map API 保留。Demo：<http://repo.respo-mvc.org/reel.calcit/>。
 
-在 [Calcit Viewer](https://repo.calcit-lang.org/calcit-viewer/?repo=Respo/reel.calcit) 中在线浏览 `calcit.cirru` 源码。
+在 <a href="https://repo.calcit-lang.org/calcit-viewer/?repo=Respo/reel.calcit" target="_blank" rel="noopener noreferrer">Calcit Viewer</a> 中在线浏览 `calcit.cirru` 源码。
 
 ## 0.11.21 候选：Calcit 0.62.0-alpha.6
 
