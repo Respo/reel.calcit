@@ -197,7 +197,9 @@
           :schema $ quote $ Fn reel.app.updater/Op (-> Unit) (:features :io :js-ffi :state)
         'get-mount-target $ %{} 'CodeEntry
           :code $ quote $ defn get-mount-target ()
-            .unwrap $ dom/query-selector |.app
+            match (dom/query-selector |.app)
+              (:some el) el
+              (:none) (raise "|Mount target .app not found")
           :schema $ quote $ Fn (-> respo.dom/DomElement) (:features :js-ffi)
         'main! $ %{} 'CodeEntry
           :code $ quote $ defn main! () (calcit.js/load-console-formatter!) (render-app!)
@@ -457,7 +459,7 @@
           :schema $ quote UnionDef
         'EnumTupleHost $ %{} 'CodeEntry
           :code $ quote $ deftrait EnumTupleHost
-            .-fields $ List respo.schema/StateValue
+            :fields $ List respo.schema/StateValue
           :ffi $ {} (:backend :js) (:kind :external-object) (:target :browser)
           :schema $ quote Trait
         'StyleDataValue $ %{} 'CodeEntry
@@ -523,10 +525,9 @@
               {} $ :class-name $ str-spaced css/font-code css-records
               respo.core/data-list-> ({})
                 reel.util/map-indexed-dynamic
-                  prepend records $ respo.schema/state-value $ [] :base nil :base
+                  prepend records $ respo.schema/state-value $ [] :base :base :base
                   fn (idx record)
-                    fn-type $ Fn Number respo.schema/StateValue $ ->
-                      Tuple (JsNullish respo.schema/StateValue) respo.schema/Component
+                    fn-type $ Fn Number respo.schema/StateValue $ -> (Tuple respo.schema/StateValue respo.schema/Component)
                     let
                         checked-record $ match record
                           (List xs) xs
@@ -535,8 +536,7 @@
                       match (last checked-record)
                         (:some key)
                           [] key $ memo-comp-by key comp-record-item checked-record pointed? idx on-control
-                        (:none)
-                          [] nil $ memo-comp-by nil comp-record-item checked-record pointed? idx on-control
+                        (:none) (raise "|Reel record cannot be empty")
           :schema $ quote $ Fn (List respo.schema/StateValue) (Option Number)
             Fn reel.typed/Control (-> Unit) (:features :io :state)
             -> respo.schema/Component
@@ -683,9 +683,15 @@
         'enum-params $ %{} 'CodeEntry
           :code $ quote $ defn enum-params (action)
             if (enum? action)
-              unsafe-coerce
-                .-fields $ unsafe-coerce action EnumTupleHost
-                List respo.schema/StateValue
+              match
+                js-value:as-object $ js-value:from action
+                (:some obj)
+                  match (try-js-cast obj EnumTupleHost)
+                    (:some host) host.:fields
+                    (:none)
+                      assert-type ([]) (List respo.schema/StateValue)
+                (:none)
+                  assert-type ([]) (List respo.schema/StateValue)
               assert-type ([]) (List respo.schema/StateValue)
           :schema $ quote $ Fn T
             -> $ List respo.schema/StateValue
@@ -719,28 +725,31 @@
                 {} (:class-name style-type-tag)
                   :style $ {} $ :display :inline-block
                   :on-click $ fn (e d!) (tab-echo! item)
-                <> $ cond
-                    map? item
-                    , |:map
-                  (list? item) |:list
-                  (set? item) |:set
-                  (.some? (try-struct->map item))
-                    , |:struct
-                  (enum? item) |:enum
-                  (fn? item) |:fn
-                  (ref? item) |:ref
-                  true |:data
+                <> $ match (respo.schema/state-value item)
+                  (Map _) |:map
+                  (List _) |:list
+                  (Set _) |:set
+                  _ $ cond
+                      .some? $ try-struct->map item
+                      , |:struct
+                    (enum? item) |:enum
+                    (fn? item) |:fn
+                    (ref? item) |:ref
+                    true |:data
           :schema $ quote $ Fn Number T (-> respo.schema/ChildPair) (:generics T) (:open :decode)
         'shallow-data? $ %{} 'CodeEntry
           :code $ quote $ defn shallow-data? (item)
-            or (literal? item)
-              if (list? item) (every? item literal?) false
-              if (map? item)
-                every?
-                  unsafe-coerce item $ Map respo.schema/StateValue respo.schema/StateValue
-                  fn (entry)
-                    let[] (k v) entry $ and (literal? k) (literal? v)
-                , false
+            match (respo.schema/state-value item)
+              (Bool _) true
+              (Number _) true
+              (String _) true
+              (Tag _) true
+              (Symbol _) true
+              (List xs) (every? xs literal?)
+              (Map m)
+                every? m $ fn (entry)
+                  let[] (k v) entry $ and (literal? k) (literal? v)
+              _ false
           :schema $ quote $ Fn T (-> Bool) (:generics T) (:features :erased-cache :js-ffi) (:open :reflect)
         'style-action-sep $ %{} 'CodeEntry
           :code $ quote $ defstyle style-action-sep
@@ -852,16 +861,15 @@
                                 <> $ str op-time
                                 space-x 8
                                 <> $ str op-id
-                              if
-                                and (.some? pointer)
-                                  not= pointer $ Some 0
-                                Some $ span $ {} (:inner-text |Remove) (:class-name css/font-fancy)
-                                  :style $ {} (:cursor :pointer) (:font-size 12)
-                                    :color $ hsl 20 100 70
-                                  :on-click $ reel.comp.records/control-handler
-                                    reel.typed/Control :remove $ .unwrap pointer
-                                    , on-control
-                                , None
+                              match pointer
+                                (:some idx)
+                                  if (not= idx 0)
+                                    Some $ span $ {} (:inner-text |Remove) (:class-name css/font-fancy)
+                                      :style $ {} (:cursor :pointer) (:font-size 12)
+                                        :color $ hsl 20 100 70
+                                      :on-click $ reel.comp.records/control-handler (reel.typed/Control :remove idx) on-control
+                                    , None
+                                (:none) None
                             div
                               {} (:class-name css/expand)
                                 :style $ {} (:padding "|8px 0") (:white-space :pre)
@@ -947,6 +955,14 @@
             :stopped? Bool
           :schema $ quote StructDef
           :tags $ #{} :internal
+        'as-legacy-updater $ %{} 'CodeEntry
+          :code $ quote $ defn as-legacy-updater (updater)
+            unsafe-coerce updater $ Fn respo.schema/StateValue respo.schema/StateValue respo.schema/StateValue respo.schema/StateValue (-> respo.schema/StateValue) (:features :state)
+          :schema $ quote $ Fn Updater
+            -> $ Fn respo.schema/StateValue respo.schema/StateValue respo.schema/StateValue respo.schema/StateValue (-> respo.schema/StateValue) (:features :state)
+            :generics Updater
+            :features :erased-cache :js-ffi
+            :open :decode
         'play-records $ %{} 'CodeEntry
           :code $ quote $ defn play-records (store records updater pointer)
             let
@@ -956,9 +972,9 @@
               if (&= 0 ptr) (respo.schema/state-value store)
                 let
                     record-list $ reel.schema/checked-records records
-                    apply-fn $ unsafe-coerce updater $ Fn respo.schema/StateValue respo.schema/StateValue respo.schema/StateValue respo.schema/StateValue (-> respo.schema/StateValue)
+                    apply-fn $ as-legacy-updater updater
                   play-records-loop (respo.schema/state-value store) record-list apply-fn ptr
-          :schema $ quote $ Fn Store Records Updater Pointer (-> respo.schema/StateValue) (:generics Store Records Updater Pointer) (:features :erased-cache :js-ffi) (:open :decode)
+          :schema $ quote $ Fn Store Records Updater Pointer (-> respo.schema/StateValue) (:generics Store Records Updater Pointer) (:features :erased-cache :js-ffi :state) (:open :decode)
           :tests $ []
             %{} 'TestEntry
               :name |zero-pointer-does-not-consume-records-or-call-updater
@@ -1079,8 +1095,8 @@
                 next-store $ apply-fn store op op-id op-time
                 recur next-store (rest record-list) apply-fn $ dec ptr
           :schema $ quote $ Fn respo.schema/StateValue (List respo.schema/StateValue)
-            Fn respo.schema/StateValue respo.schema/StateValue respo.schema/StateValue respo.schema/StateValue $ -> respo.schema/StateValue
-            , Number (-> respo.schema/StateValue) (:features :erased-cache :js-ffi)
+            Fn respo.schema/StateValue respo.schema/StateValue respo.schema/StateValue respo.schema/StateValue (-> respo.schema/StateValue) (:features :state)
+            , Number (-> respo.schema/StateValue) (:features :erased-cache :js-ffi :state)
         'reel-control-op? $ %{} 'CodeEntry
           :code $ quote $ defn reel-control-op? (op)
             if (enum? op)
@@ -1104,8 +1120,16 @@
           :code $ quote $ defn reel-updater (updater reel op)
             ; println |Name: $ turn-string op
             let
-                reel-map $ unsafe-coerce reel $ Map Tag respo.schema/StateValue
-                apply-fn $ unsafe-coerce updater $ Fn respo.schema/StateValue respo.schema/StateValue respo.schema/StateValue respo.schema/StateValue (-> respo.schema/StateValue)
+                reel-map $ match (respo.schema/state-value reel)
+                  (Map m)
+                    foldl m
+                      assert-type ({}) (Map Tag respo.schema/StateValue)
+                      fn (acc entry)
+                        let[] (k v) entry $ match k
+                          (Tag t) (&map:assoc acc t v)
+                          _ acc
+                  _ $ raise $ str "|[reel] expected reel map, got: " (to-lispy-string reel)
+                apply-fn $ as-legacy-updater updater
                 empty-delta $ assert-type ({}) (Map Tag respo.schema/StateValue)
                 op-id $ generate-id!
                 op-time $ host/now-ms
@@ -1310,19 +1334,18 @@
                     reel.schema/legacy-truthy? $ reel.schema/field-or reel :stopped? false
                     reel.util/unwrap-option $ reel.schema/pointer-of reel
                     count records
-              if (map? reel)
-                respo.schema/state-value $ reel.util/update-map-dynamic
-                  reel.util/update-map-dynamic reel (respo.schema/state-value :base)
-                    fn (_prev) next-base
-                  respo.schema/state-value :store
-                  fn (_prev) next-store
-                match (try-struct-assoc reel :base next-base)
+              match (respo.schema/state-value reel)
+                (Map m)
+                  respo.schema/state-value $ -> m
+                    &map:assoc (respo.schema/state-value :base) next-base
+                    &map:assoc (respo.schema/state-value :store) next-store
+                _ $ match (try-struct-assoc reel :base next-base)
                   (:ok with-base)
                     match (try-struct-assoc with-base :store next-store)
                       (:ok updated) (respo.schema/state-value updated)
                       (:err msg) (raise msg)
                   (:err msg) (raise msg)
-          :schema $ quote $ Fn Reel Base Updater (-> respo.schema/StateValue) (:generics Reel Base Updater) (:features :erased-cache :js-ffi) (:open :decode)
+          :schema $ quote $ Fn Reel Base Updater (-> respo.schema/StateValue) (:generics Reel Base Updater) (:features :erased-cache :js-ffi :state) (:open :decode)
           :tests $ []
             %{} 'TestEntry (:name |legacy-refresh-checks-record-container)
               :code $ quote $ let
@@ -1441,7 +1464,9 @@
           :schema $ quote UnionDef
         'checked-records $ %{} 'CodeEntry
           :code $ quote $ defn checked-records (value)
-            if (list? value) (map value respo.schema/state-value) (raise "|Reel records must be a List")
+            match (respo.schema/state-value value)
+              (List xs) xs
+              _ $ raise "|Reel records must be a List"
           :schema $ quote $ Fn Input
             -> $ List respo.schema/StateValue
             :generics Input
@@ -1480,11 +1505,10 @@
                 found $ match (try-struct->map value)
                   (:some m) (get m field)
                   (:none)
-                    if (map? value)
-                      get
-                        unsafe-coerce value $ Map respo.schema/StateValue respo.schema/StateValue
-                        respo.schema/state-value field
-                      raise $ str "|[reel] expected map or struct, got: " $ to-lispy-string value
+                    match (respo.schema/state-value value)
+                      (Map m)
+                        get m $ respo.schema/state-value field
+                      _ $ raise $ str "|[reel] expected map or struct, got: " (to-lispy-string value)
               match found
                 (:some v) (unwrap-field-value v)
                 (:none) None
@@ -1813,11 +1837,7 @@
               (:reset) (reset-reel reel)
               (:remove pointer)
                 if
-                  and
-                    .some? $ :pointer reel
-                    =
-                      .unwrap $ :pointer reel
-                      , pointer
+                  = (:pointer reel) (Some pointer)
                   remove-current updater reel
                   , reel
           :schema $ quote $ Fn
@@ -2526,9 +2546,10 @@
                   fn (window)
                     let
                         document window.:document
-                      browser/element-set-inner-html!
-                        .unwrap $ js-nullish->option document.:body
-                        str |<pre> (santinize-html-text content) |</pre>
+                      match (js-nullish->option document.:body)
+                        (:some body)
+                          browser/element-set-inner-html! body $ str |<pre> (santinize-html-text content) |</pre>
+                        (:none) &unit
                     , &unit
               :edn $ let
                   content $ format-cirru-edn data
@@ -2537,9 +2558,10 @@
                   fn (window)
                     let
                         document window.:document
-                      browser/element-set-inner-html!
-                        .unwrap $ js-nullish->option document.:body
-                        str |<pre> (santinize-html-text content) |</pre>
+                      match (js-nullish->option document.:body)
+                        (:some body)
+                          browser/element-set-inner-html! body $ str |<pre> (santinize-html-text content) |</pre>
+                        (:none) &unit
                     , &unit
               _ $ let
                   content $ format-cirru-edn $ TabEcho :tab-echo data
@@ -2558,7 +2580,9 @@
           :schema $ quote $ Fn Data (Option Tag) (-> Unit) (:generics Data) (:features :js-ffi)
         'unwrap-option $ %{} 'CodeEntry
           :code $ quote $ defn unwrap-option (o)
-            if (.some? o) (.unwrap o) (raise "|unexpected none")
+            match o
+              (:some v) v
+              (:none) (raise "|unexpected none")
           :schema $ quote $ Fn (Option T) (-> T) (:generics T)
           :tests $ []
             %{} 'TestEntry (:name |preserves-option-payload)
@@ -2572,20 +2596,17 @@
         'update-map-dynamic $ %{} 'CodeEntry
           :doc "|Update key k of a map with f, which receives the current value as an Option (none when the key is missing)."
           :code $ quote $ defn update-map-dynamic (m k f)
-            &let
-              checked-map $ if (map? m)
-                unsafe-coerce m $ Map respo.schema/StateValue respo.schema/StateValue
-                raise $ str "|[reel] expected map, got: " $ to-lispy-string m
-              let
-                  key $ respo.schema/state-value k
-                  updater $ if (fn? f)
-                    unsafe-coerce f $ Fn (Option respo.schema/StateValue) (-> respo.schema/StateValue)
-                    raise "|update-map-dynamic expects a function"
-                &map:assoc checked-map key $ respo.schema/state-value $ updater (get checked-map key)
-          :schema $ quote $ Fn Input Key Callback
+            match (respo.schema/state-value m)
+              (Map checked-map)
+                let
+                    key $ respo.schema/state-value k
+                  &map:assoc checked-map key $ respo.schema/state-value $ f (get checked-map key)
+              _ $ raise $ str "|[reel] expected map, got: " (to-lispy-string m)
+          :schema $ quote $ Fn Input Key
+            Fn (Option respo.schema/StateValue) (-> R) (:features :state)
             -> $ Map respo.schema/StateValue respo.schema/StateValue
-            :generics Input Key Callback
-            :features :erased-cache :js-ffi
+            :generics Input Key R
+            :features :erased-cache :js-ffi :state
             :open :decode
           :tests $ []
             %{} 'TestEntry (:name |absence-migration-map-update-boundary)
