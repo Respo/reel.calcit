@@ -41,6 +41,8 @@ async function replayAttachedTests() {
     const features = new Set();
     const nativeCalls = [];
     const nativeFeatures = new Set();
+    const nativeOnlyTargets = [];
+    let jsOnlyCount = 0;
     const trapHelpers = [];
     for (const [index, item] of selected.tests.entries()) {
       const separator = item.id.indexOf("#");
@@ -61,10 +63,14 @@ async function replayAttachedTests() {
           ? [":open", ":reflect"]
           : null);
       if (item.id === "reel.comp.records/comp-record-item#typed-record-and-mixed-action" ||
-          item.id === "reel.comp.records/comp-records#legacy-record-keys-and-memo-identity") {
+          item.id === "reel.comp.records/comp-records#legacy-record-keys-and-memo-identity" ||
+          item.id === "reel.typed/bind-reel-states#bind-reel-states-roundtrip" ||
+          item.id === "reel.typed/bind-reel-states#hook-sandbox-state-slot") {
         ownerFeatures.push(":io");
       }
-      ownerFeatures.forEach(feature => features.add(feature));
+      if (!test.tags.includes("native-only")) {
+        ownerFeatures.forEach(feature => features.add(feature));
+      }
       operations.push(["edit", "def", target, "--input-format", "json-ast", "--code",
         JSON.stringify(["defn", helperName, [], test.code, "&unit"])]);
       operations.push(["edit", "schema", target, "--input-format", "json-ast", "--code",
@@ -77,8 +83,14 @@ async function replayAttachedTests() {
       if (hasExpectTrap) {
         trapHelpers.push({ id: item.id, ns, exportName: `replay_trap_${index}`, expectTrap: test.expect_trap });
       } else {
-        calls.push([target]);
-        if (!test.tags.includes("js-only")) {
+        if (test.tags.includes("native-only")) {
+          nativeOnlyTargets.push(target);
+        } else {
+          calls.push([target]);
+        }
+        if (test.tags.includes("js-only")) {
+          jsOnlyCount += 1;
+        } else {
           nativeCalls.push([target]);
           ownerFeatures.forEach(feature => nativeFeatures.add(feature));
         }
@@ -100,6 +112,14 @@ async function replayAttachedTests() {
     invoke(snapshot, "edit", "transaction", "--code", code, "--expect-revision", preview.scoped_revision, "--format", "edn");
     const roots = ["--init-fn", entry, "--reload-fn", entry];
     invoke(snapshot, "--entry", "test", "--init-fn", nativeEntry, "--reload-fn", nativeEntry);
+    if (nativeOnlyTargets.length > 0) {
+      const rmOps = JSON.stringify([
+        ["edit", "rm-def", nativeEntry],
+        ...nativeOnlyTargets.map(target => ["edit", "rm-def", target]),
+      ]);
+      const rmPreview = JSON.parse(invoke(snapshot, "edit", "transaction", "--code", rmOps, "--dry-run", "--format", "json"));
+      invoke(snapshot, "edit", "transaction", "--code", rmOps, "--expect-revision", rmPreview.scoped_revision, "--format", "edn");
+    }
     const output = join(directory, "js");
     invoke(snapshot, ...roots, "--emit-path", output, "js");
     // Generated core modules register traits globally; isolate this second graph
@@ -121,7 +141,7 @@ for (const trap of ${trapChecks}) {
   }, "Expected " + trap.id + " to trap with " + JSON.stringify(trap.expectTrap));
 }`],
       { timeout: 60000, stdio: "inherit" });
-    console.log(`typed Reel: ${nativeCalls.length} native / ${calls.length} generated JS non-trap + ${trapHelpers.length} JS trap canonical attached tests replayed (${calls.length - nativeCalls.length} JS-only non-trap)`);
+    console.log(`typed Reel: ${nativeCalls.length} native / ${calls.length} generated JS non-trap + ${trapHelpers.length} JS trap canonical attached tests replayed (${jsOnlyCount} JS-only, ${nativeOnlyTargets.length} native-only non-trap)`);
   } finally {
     try {
       assert.deepEqual(await readFile(canonical), before, "test replay must preserve canonical Snapshot bytes");

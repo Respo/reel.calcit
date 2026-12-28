@@ -8,6 +8,7 @@
       :type-slots $ {} $ :dispatch-op 'reel.app.updater/Op
     :test $ {} (:description "|Pure typed Reel native regression") (:init-fn 'reel.test-typed/main!) (:reload-fn 'reel.test-typed/main!) (:target :native)
       :modules $ []
+      :type-slots $ {} $ :dispatch-op 'reel.app.updater/Op
   :files $ {}
     'reel.app.comp.container $ %{} 'FileEntry
       :defs $ {} $ 'comp-container
@@ -15,7 +16,9 @@
           :code $ quote $ defcomp comp-container (reel on-control)
             let
                 store $ :store reel
-                states $ reel.schema/field-or store :states $ {}
+                states $ bind-reel-states reel $ fn (cursor next-state)
+                  fn-type $ Fn (List respo.schema/CoordKey) String $ -> reel.app.updater/Op
+                  reel.app.updater/Op :states cursor next-state
               div
                 {} $ :class-name css/global
                 comp-todolist (>> states :todolist) (reel.app.updater/read-tasks store)
@@ -35,6 +38,7 @@
           respo.comp.space :refer $ =<
           reel.comp.reel :refer $ comp-typed-reel
           reel.app.comp.todolist :refer $ comp-todolist
+          reel.typed :refer $ bind-reel-states
     'reel.app.comp.task $ %{} 'FileEntry
       :defs $ {}
         'comp-task $ %{} 'CodeEntry
@@ -97,10 +101,8 @@
         'comp-todolist $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-todolist (states tasks)
             let
-                cursor $ decode-map-as
-                  reel.schema/field-or states :cursor $ []
-                  List respo.schema/CoordKey
-                state $ decode-map-as (reel.schema/field-or states :data |) 'String
+                draft-slot $ use-state states String |
+                state $ .get draft-slot
               div
                 {} $ :class-name $ str-spaced css/fullscreen css-container
                 div ({})
@@ -110,8 +112,7 @@
                         Fn *dispatch-op (-> Unit) (:features :io :state)
                         -> Unit
                         :features :io :state
-                      d! $ reel.app.updater/Op :states cursor $ event-value e
-                      , &unit
+                      .set! draft-slot (event-value e) d!
                     , :on-keydown $ Some
                       fn (e d!)
                         fn-type $ Fn respo.schema/RespoEvent
@@ -124,7 +125,7 @@
                             , |Enter
                           do
                             d! $ reel.app.updater/Op :task/add state
-                            d! $ reel.app.updater/Op :states cursor |
+                            .reset! draft-slot d!
                         , &unit
                   space-x 8
                   button
@@ -134,8 +135,7 @@
                         -> Unit
                         :features :io :state
                       d! $ reel.app.updater/Op :task/add state
-                      d! $ reel.app.updater/Op :states cursor |
-                      , &unit
+                      .reset! draft-slot d!
                     <> |Add
                   space-x 8
                   button $ respo.schema/DomProps :inner-text (Some |Try) :class-name (Some css/button) :on-click $ Some
@@ -167,6 +167,7 @@
           respo.comp.space :refer $ space-x
           reel.style :as css
           reel.app.comp.task :refer $ comp-task
+          respo.hooks :refer $ use-state
     'reel.app.main $ %{} 'FileEntry
       :defs $ {}
         '*reel $ %{} 'CodeEntry
@@ -1851,6 +1852,105 @@
                 assert= (remove-current updater paused)
                   apply-control updater paused $ Control :remove 1
                 assert= paused $ apply-control updater paused $ Control :remove 2
+        'bind-reel-states $ %{} 'CodeEntry
+          :doc "|Read `:states` from `(:store reel)` (defaulting to an empty States map when absent) and bind a scoped `state-op` constructor via `respo.hooks/bind-states-op`."
+          :code $ quote $ defn bind-reel-states (reel state-op)
+            bind-states-op
+              field-or (:store reel) :states $ {}
+              , state-op
+          :schema $ quote $ Fn (State Op Store)
+            Fn (List respo.schema/CoordKey) S (-> *dispatch-op) (:features :state)
+            -> respo.schema/States
+            :generics Op Store S
+            :features :erased-cache :js-ffi :state
+            :open :decode
+          :tests $ []
+            %{} 'TestEntry (:name |bind-reel-states-roundtrip)
+              :code $ quote $ do
+                let
+                    *reel-ref $ ref $ assert-type (new-reel reel.app.updater/initial-store)
+                      State reel.app.updater/Op $ Map Tag reel.app.updater/DemoStoreField
+                    reel-d! $ fn (op)
+                      fn-type $ Fn reel.app.updater/Op (-> Unit) (:features :io :state)
+                      reset! *reel-ref $ record-op reel.app.updater/updater @*reel-ref op |op-id 100
+                      , &unit
+                    state-op $ fn (cursor next-state)
+                      fn-type $ Fn (List respo.schema/CoordKey) String $ -> reel.app.updater/Op
+                      reel.app.updater/Op :states cursor next-state
+                    states0 $ bind-reel-states @*reel-ref state-op
+                    slot0 $ respo.hooks/use-state (respo.core/>> states0 :todolist) String |
+                  assert= | $ .get slot0
+                  assert= ([] :todolist) (.cursor slot0)
+                  .set! slot0 "|hello reel🐈" reel-d!
+                  let
+                      states1 $ bind-reel-states @*reel-ref state-op
+                      slot1 $ respo.hooks/use-state (respo.core/>> states1 :todolist) String |
+                    assert= "|hello reel🐈" $ .get slot1
+                    .update! slot1
+                      fn (s)
+                        fn-type $ Fn String $ -> String
+                        str s |!
+                      , reel-d!
+                  let
+                      states2 $ bind-reel-states @*reel-ref state-op
+                      slot2 $ respo.hooks/use-state (respo.core/>> states2 :todolist) String |
+                    assert= "|hello reel🐈!" $ .get slot2
+                    .reset! slot2 reel-d!
+                  let
+                      states3 $ bind-reel-states @*reel-ref state-op
+                      slot3 $ respo.hooks/use-state (respo.core/>> states3 :todolist) String |
+                    assert= | $ .get slot3
+                    assert= 3 $ count $ :records @*reel-ref
+                let
+                    storeless-reel $ assert-type
+                      new-reel $ {} $ :tasks ([])
+                      State reel.app.updater/Op $ Map Tag $ List String
+                    states-empty $ bind-reel-states storeless-reel $ fn (cursor next-state)
+                      fn-type $ Fn (List respo.schema/CoordKey) String $ -> reel.app.updater/Op
+                      reel.app.updater/Op :states cursor next-state
+                    branch $ respo.core/>> states-empty :todolist
+                    slot-empty $ respo.hooks/use-state branch String |fallback
+                  assert= |fallback $ .get slot-empty
+                  assert=
+                    reel.app.updater/Op :states ([] :todolist) |next
+                    respo.hooks/build-states-op branch (.cursor slot-empty) |next
+              :tags $ #{} :unit
+            %{} 'TestEntry (:name |hook-sandbox-state-slot)
+              :code $ quote $ let
+                  sandbox $ respo.hooks/make-hook-sandbox
+                  d! $ .dispatcher sandbox
+                  slot0 $ respo.hooks/use-state
+                    respo.core/>> (.states sandbox) :todolist
+                    , String |
+                assert= | $ .get slot0
+                assert= ([] :todolist) (.cursor slot0)
+                assert= 0 $ .dispatch-count sandbox
+                .set! slot0 |draft-1 d!
+                assert= 1 $ .dispatch-count sandbox
+                let
+                    slot1 $ respo.hooks/use-state
+                      respo.core/>> (.states sandbox) :todolist
+                      , String |
+                  assert= |draft-1 $ .get slot1
+                  .update! slot1
+                    fn (s)
+                      fn-type $ Fn String $ -> String
+                      str s |!
+                    , d!
+                assert= 2 $ .dispatch-count sandbox
+                let
+                    slot2 $ respo.hooks/use-state
+                      respo.core/>> (.states sandbox) :todolist
+                      , String |
+                  assert= |draft-1! $ .get slot2
+                  .reset! slot2 d!
+                assert= 3 $ .dispatch-count sandbox
+                let
+                    slot3 $ respo.hooks/use-state
+                      respo.core/>> (.states sandbox) :todolist
+                      , String |
+                  assert= | $ .get slot3
+              :tags $ #{} :native-only :unit
         'decode-control $ %{} 'CodeEntry
           :code $ quote $ defn decode-control (op)
             if (enum? op)
@@ -2245,7 +2345,9 @@
             -> $ State Op Store
             :generics Op Store
       :ns $ %{} 'NsEntry $ :code
-        quote $ ns reel.typed
+        quote $ ns reel.typed $ :require
+          respo.hooks :refer $ bind-states-op
+          reel.schema :refer $ field-or
     'reel.typed-compat $ %{} 'FileEntry
       :defs $ {} $ 'view-data
         %{} 'CodeEntry

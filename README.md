@@ -4,6 +4,10 @@ Reel 为 Respo 应用记录操作、回溯状态，并在热更新后重放历�
 
 在 <a href="https://repo.calcit-lang.org/calcit-viewer/?repo=Respo/reel.calcit" target="_blank" rel="noopener noreferrer">Calcit Viewer</a> 中在线浏览 `calcit.cirru` 源码。
 
+## 0.12.0：`respo.hooks` 与 `reel.typed/bind-reel-states`
+
+依赖升级至 `Respo/respo.calcit` **0.21.0**（`calcit-version` `>=0.80.1`），新增 `reel.typed/bind-reel-states (reel state-op)`：一步从 `(:store reel)` 读取 `:states`（缺省回退为空 `States`）并通过 `respo.hooks/bind-states-op` 绑定作用域状态构造器。Demo 应用在 `reel.app.comp.container/comp-container` 使用 `bind-reel-states`，并在 `reel.app.comp.todolist/comp-todolist` 迁移为 `respo.hooks/use-state`（`StateSlot` `.get` / `.set!` / `.reset!`）。既有 `reel.core`、`reel.typed`、`reel.comp.reel` 与 `reel.schema` 公开 API 保持完全兼容。
+
 ## 0.11.21 候选：Calcit 0.62.0-alpha.6
 
 源码构建需要 Calcit / `@calcit/procs` 0.62.0-alpha.6、正式 Respo 0.20.13 和 JS-FFI 0.2.44。已适配 Typed Core JS 代码生成，typed 和旧 Map 接口保持不变；正式 tag 发布后请同步依赖、重新安装并重新生成 JS。
