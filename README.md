@@ -4,6 +4,15 @@ Reel 为 Respo 应用记录操作、回溯状态，并在热更新后重放历�
 
 在 <a href="https://repo.calcit-lang.org/calcit-viewer/?repo=Respo/reel.calcit" target="_blank" rel="noopener noreferrer">Calcit Viewer</a> 中在线浏览 `calcit.cirru` 源码。
 
+## 0.12.2：单记录单步修复、重放诊断、现代键盘事件与暗色变量
+
+依赖升级至 `Respo/respo.calcit` **0.22.0** 与 `calcit-lang/js-ffi` **0.2.59**：
+
+- **单条记录 `Step` 修复**：`reel.typed/step` 与 `reel.core/reel-updater` 允许在任意非空历史（含 1 条记录回退至 `pointer = 0` / `:base`）上前进与回绕；0 条记录保持无操作。
+- **控制与重放诊断**：`reel.typed/apply-control` 在忽略越界 `:recall` 或指针不匹配的 `:remove` 时通过 `respo.schema/warn-log!` 输出原因；`:js` 后端在 `reel.typed/play-records` 与 `reel.core/play-records` 重放历史记录抛错时通过 `respo.schema/error-log!` 输出 `[Reel] Failed to replay record #<idx>:` 与触发操作后再传播错误。
+- **现代快捷键与弹窗诊断**：`reel.util/listen-devtools-toggle!` 改用大小写无关的 `KeyboardEvent.key` 匹配，并在 `js-ffi.browser/event-is-composing?` 为 `true`（IME 输入法组合态）时跳过；`reel.util/tab-echo!` 在弹窗被拦截时输出 `warn-log!`，同时导出拼写修正版 `reel.util/sanitize-html-text` 并保留 `santinize-html-text` 兼容别名。
+- **面板预览缓存与暗色模式**：`reel.comp.reel/comp-reel` 使用 `respo.memo/memo-value-by` 缓存 `:store` 的 `format-cirru-edn` 预览，并对超过 20,000 字符的超大状态截断提示总长度；`css-reel` 及面板分隔线接入 `--rui-color-surface`、`--rui-color-text`、`--rui-color-border` CSS 变量与浅色回退值。
+
 ## 0.12.0：`respo.hooks` 与 `reel.typed/bind-reel-states`
 
 依赖升级至 `Respo/respo.calcit` **0.21.0**（`calcit-version` `>=0.80.1`），新增 `reel.typed/bind-reel-states (reel state-op)`：一步从 `(:store reel)` 读取 `:states`（缺省回退为空 `States`）并通过 `respo.hooks/bind-states-op` 绑定作用域状态构造器。Demo 应用在 `reel.app.comp.container/comp-container` 使用 `bind-reel-states`，并在 `reel.app.comp.todolist/comp-todolist` 迁移为 `respo.hooks/use-state`（`StateSlot` `.get` / `.set!` / `.reset!`）。既有 `reel.core`、`reel.typed`、`reel.comp.reel` 与 `reel.schema` 公开 API 保持完全兼容。

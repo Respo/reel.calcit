@@ -27,7 +27,7 @@
             reel.typed/State reel.app.updater/Op $ Map Tag reel.app.updater/DemoStoreField
             Fn reel.typed/Control (-> Unit) (:features :io :state)
             -> respo.schema/Component
-            :features :state
+            :features :io :state
             :open :decode
       :ns $ %{} 'NsEntry $ :code
         quote $ ns reel.app.comp.container $ :require
@@ -78,7 +78,7 @@
                       :features :io :state
                     d! $ reel.app.updater/Op :task/remove $ :id task
                 <> |Remove
-          :schema $ quote $ Fn reel.app.updater/Task (-> respo.schema/Component)
+          :schema $ quote $ Fn reel.app.updater/Task (-> respo.schema/Component) (:features :io :state)
         'css-done $ %{} 'CodeEntry
           :code $ quote $ defstyle css-done
             {} $ |$0 $ {} (:width 32) (:height 32) (:display :inline-block)
@@ -108,17 +108,9 @@
                 div ({})
                   input $ respo.schema/DomProps :placeholder (Some "|Task to add...") :value (Some state) :class-name (Some css/input) :on-input
                     Some $ fn (e d!)
-                      fn-type $ Fn respo.schema/RespoEvent
-                        Fn *dispatch-op (-> Unit) (:features :io :state)
-                        -> Unit
-                        :features :io :state
                       .set! draft-slot (event-value e) d!
                     , :on-keydown $ Some
                       fn (e d!)
-                        fn-type $ Fn respo.schema/RespoEvent
-                          Fn *dispatch-op (-> Unit) (:features :io :state)
-                          -> Unit
-                          :features :io :state
                         if
                           =
                             :key $ keyboard-info e
@@ -130,20 +122,12 @@
                   space-x 8
                   button
                     respo.schema/DomProps :class-name (Some css/button) :on-click $ Some $ fn (e d!)
-                      fn-type $ Fn respo.schema/RespoEvent
-                        Fn *dispatch-op (-> Unit) (:features :io :state)
-                        -> Unit
-                        :features :io :state
                       d! $ reel.app.updater/Op :task/add state
                       .reset! draft-slot d!
                     <> |Add
                   space-x 8
                   button $ respo.schema/DomProps :inner-text (Some |Try) :class-name (Some css/button) :on-click $ Some
                     fn (e d!)
-                      fn-type $ Fn respo.schema/RespoEvent
-                        Fn *dispatch-op (-> Unit) (:features :io :state)
-                        -> Unit
-                        :features :io :state
                       d! $ reel.app.updater/Op :try
                         {}
                           :a $ [] :b :w
@@ -155,7 +139,7 @@
                 keyed-> ({})
                   -> tasks $ map $ fn (task)
                     keyed-component (:id task) (comp-task task)
-          :schema $ quote $ Fn respo.schema/States (List reel.app.updater/Task) (-> respo.schema/Component)
+          :schema $ quote $ Fn respo.schema/States (List reel.app.updater/Task) (-> respo.schema/Component) (:features :io :state)
         'css-container $ %{} 'CodeEntry
           :code $ quote $ defstyle css-container
             {} $ |$0 $ {} (:padding 8) (:overflow :auto)
@@ -467,8 +451,8 @@
           :code $ quote $ defunion StyleDataValue Number Tag
           :schema $ quote UnionDef
         'comp-action $ %{} 'CodeEntry
-          :code $ quote $ defcomp comp-action (action)
-            if (literal? action)
+          :code $ quote $ defn comp-action (action)
+            pure-element-component :comp-action |comp-action $ if (literal? action)
               <> $ str action
               if (enum? action)
                 let
@@ -481,11 +465,11 @@
                     respo.core/create-keyed-element :div ({})
                       reel.util/map-indexed-dynamic params $ fn (idx item) (render-action-item idx item)
                 <> $ str action
-          :schema $ quote $ Fn T (-> respo.schema/Component) (:generics T) (:features :erased-cache :js-ffi) (:open :reflect)
+          :schema $ quote $ Fn T (-> respo.schema/Component) (:generics T) (:features :erased-cache :js-ffi :state) (:open :reflect)
         'comp-record-item $ %{} 'CodeEntry
           :doc "|接收展示入口已校验的历史 List；只在开放 action 的展示出口将缺失首项编码为原 nil。"
-          :code $ quote $ defcomp comp-record-item (record pointed? idx on-control)
-            div
+          :code $ quote $ defn comp-record-item (record pointed? idx on-control)
+            pure-element-component :comp-record-item |comp-record-item $ div
               {} (:class-name css-record)
                 :style $ if pointed?
                   {}
@@ -493,7 +477,6 @@
                     :color :white
                   {}
                 :on-click $ reel.comp.records/control-handler (reel.typed/Control :recall idx) on-control
-              ; <> $ to-lispy-string $ first record
               match (first record)
                 (:some action) (comp-action action)
                 (:none) (comp-action |)
@@ -501,6 +484,7 @@
             Fn reel.typed/Control (-> Unit) (:features :io :state)
             -> respo.schema/Component
             :generics T
+            :features :js-ffi :state
           :tests $ [] $ %{} 'TestEntry (:name |typed-record-and-mixed-action)
             :code $ quote $ let
                 ignore-control $ fn (_)
@@ -527,7 +511,9 @@
                 reel.util/map-indexed-dynamic
                   prepend records $ respo.schema/state-value $ [] :base :base :base
                   fn (idx record)
-                    fn-type $ Fn Number respo.schema/StateValue $ -> (Tuple respo.schema/StateValue respo.schema/Component)
+                    fn-type $ Fn Number respo.schema/StateValue
+                      -> $ Tuple respo.schema/StateValue respo.schema/Component
+                      :features :erased-cache :js-ffi :state
                     let
                         checked-record $ match record
                           (List xs) xs
@@ -540,7 +526,7 @@
           :schema $ quote $ Fn (List respo.schema/StateValue) (Option Number)
             Fn reel.typed/Control (-> Unit) (:features :io :state)
             -> respo.schema/Component
-            :features :erased-cache :js-ffi :state
+            :features :erased-cache :io :js-ffi :state
             :open :decode
           :tests $ []
             %{} 'TestEntry (:name |legacy-record-keys-and-memo-identity)
@@ -658,12 +644,7 @@
         'control-handler $ %{} 'CodeEntry
           :doc "|Send a nominal Control to the callback. The app's Respo dispatch is not used, so it can keep accepting only the app's own Op."
           :code $ quote $ defn control-handler (control on-control)
-            fn (event dispatch!)
-              fn-type $ Fn respo.schema/RespoEvent
-                Fn *dispatch-op (-> Unit) (:features :io :state)
-                -> Unit
-                :features :io :state
-              on-control control
+            fn (event dispatch!) (on-control control)
           :schema $ quote $ Fn reel.typed/Control
             Fn reel.typed/Control (-> Unit) (:features :io :state)
             -> $ Fn respo.schema/RespoEvent
@@ -673,8 +654,8 @@
         'css-record $ %{} 'CodeEntry
           :code $ quote $ defstyle css-record
             {}
-              |$0 $ {} (:cursor :pointer) (:padding "|0 4px") (:white-space :nowrap) (:cursor :pointer) (:overflow :hidden) (:text-overflow :ellipsis)
-              |$0:hover $ {} $ :background-color |#eee
+              |$0 $ {} (:cursor :pointer) (:padding "|0 4px") (:white-space :nowrap) (:overflow :hidden) (:text-overflow :ellipsis)
+              |$0:hover $ {} $ :background-color "|var(--rui-color-surface-hover, var(--rui-color-border, #eee))"
           :schema $ quote String
         'css-records $ %{} 'CodeEntry
           :code $ quote $ defstyle css-records
@@ -684,12 +665,13 @@
           :code $ quote $ defn enum-params (action)
             if (enum? action)
               match
-                js-value:as-object $ js-value:from action
-                (:some obj)
-                  match (try-js-cast obj EnumTupleHost)
-                    (:some host) host.:fields
-                    (:none)
-                      assert-type ([]) (List respo.schema/StateValue)
+                js-nullish->option $
+                  shared/reflect-host
+                  , .get action |fields
+                (:some raw-fields)
+                  match (respo.schema/state-value raw-fields)
+                    (List xs) xs
+                    _ $ assert-type ([]) (List respo.schema/StateValue)
                 (:none)
                   assert-type ([]) (List respo.schema/StateValue)
               assert-type ([]) (List respo.schema/StateValue)
@@ -717,6 +699,13 @@
               -> Unit
               :features :io :state
             :features :js-ffi
+        'pure-element-component $ %{} 'CodeEntry
+          :doc "|Wrap a single virtual DOM Element as a decorated Respo Component inside a defcomp memo scope."
+          :code $ quote $ defn pure-element-component (comp-tag comp-label element)
+            respo.memo/with-defcomp-memo-scope $ fn () $ respo.core/decorate-defcomp
+              respo.schema/Component :name comp-tag :effects ([]) :listeners ([]) :tree $ Some $ respo.schema/RenderNode :element element
+              , comp-label
+          :schema $ quote $ Fn Tag String respo.schema/Element (-> respo.schema/Component) (:features :js-ffi :state)
         'render-action-item $ %{} 'CodeEntry
           :code $ quote $ defn render-action-item (idx item)
             respo.core/keyed-element idx $ if (shallow-data? item)
@@ -724,7 +713,12 @@
               div
                 {} (:class-name style-type-tag)
                   :style $ {} $ :display :inline-block
-                  :on-click $ fn (e d!) (tab-echo! item)
+                  :on-click $ fn (e d!)
+                    fn-type $ Fn respo.schema/RespoEvent
+                      Fn *dispatch-op (-> Unit) (:features :io :state)
+                      -> Unit
+                      :features :io :state
+                    tab-echo! item
                 <> $ match (respo.schema/state-value item)
                   (Map _) |:map
                   (List _) |:list
@@ -781,6 +775,7 @@
           reel.style :as reel-style
           respo.util.format :refer $ hsl
           reel.util :refer $ tab-echo!
+          js-ffi.shared :as shared
     'reel.comp.reel $ %{} 'FileEntry
       :defs $ {}
         'comp-controlled-reel $ %{} 'CodeEntry
@@ -791,12 +786,12 @@
             Fn reel.typed/Control (-> Unit) (:features :io :state)
             -> respo.schema/Component
             :generics Op Store
-            :features :state
+            :features :io :state
         'comp-operations $ %{} 'CodeEntry
-          :code $ quote $ defcomp comp-operations (stopped? on-control)
-            div
+          :code $ quote $ defn comp-operations (stopped? on-control)
+            reel.comp.records/pure-element-component :comp-operations |comp-operations $ div
               {} $ :style $ {}
-                :border-bottom $ str "|1px solid " $ hsl 0 0 90
+                :border-bottom $ str "|1px solid var(--rui-color-border, " (hsl 0 0 90) "|)"
                 :padding "|0 4px"
               render-button |Merge
                 reel.comp.records/control-handler (reel.typed/Control :merge) on-control
@@ -816,6 +811,7 @@
           :schema $ quote $ Fn Bool
             Fn reel.typed/Control (-> Unit) (:features :io :state)
             -> respo.schema/Component
+            :features :js-ffi :state
         'comp-reel $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-reel (states reel user-styles on-control)
             if
@@ -834,7 +830,7 @@
                     {}
                       :class-name $ str-spaced css/column css/expand
                       :style $ {} (:overflow :auto) (:padding "|0 8px")
-                        :border-left $ str "|1px solid " $ hsl 0 0 94
+                        :border-left $ str "|1px solid var(--rui-color-border, " (hsl 0 0 94) "|)"
                     let
                         records $ reel.schema/records-of reel
                         pointer $ reel.schema/pointer-of reel
@@ -856,7 +852,7 @@
                             div
                               {} (:class-name css/row-parted)
                                 :style $ {} $ :border-bottom
-                                  str "|1px solid " $ hsl 0 0 94
+                                  str "|1px solid var(--rui-color-border, " (hsl 0 0 94) "|)"
                               div ({})
                                 <> $ str op-time
                                 space-x 8
@@ -873,19 +869,34 @@
                             div
                               {} (:class-name css/expand)
                                 :style $ {} (:padding "|8px 0") (:white-space :pre)
-                              ; <> $ trim $ format-cirru-edn action
                               comp-action action
                         <> |nil
                     div
                       {} $ :class-name $ str-spaced css/expand css/font-code css-snippet
-                      <> $ trim $ format-cirru-edn (reel.schema/require-field reel :store)
+                      <> $ memo-value-by :store-preview format-store-preview $ reel.schema/require-field reel :store
               span $ {}
           :schema $ quote $ Fn respo.schema/States ReelInput (Map respo.schema/StyleKey respo.schema/CssEntryValue)
             Fn reel.typed/Control (-> Unit) (:features :io :state)
             -> respo.schema/Component
             :generics ReelInput
-            :features :state
+            :features :erased-cache :io :js-ffi :state
             :open :decode
+          :tests $ [] $ %{} 'TestEntry (:name |memoizes-and-truncates-large-store-preview)
+            :code $ quote $ let
+                ignore-control $ fn (control)
+                  fn-type $ Fn reel.typed/Control $ -> Unit
+                  , &unit
+                huge-store $ {} $ :payload (.repeat |0123456789 2500)
+                opened $ reel.typed/toggle-display $ assert-type (reel.typed/new-reel huge-store)
+                  reel.typed/State Number $ Map Tag String
+                html1 $ respo.memo/with-memo-frame $ fn ()
+                  respo.render.html/make-string $ comp-typed-reel ({}) opened ({}) ignore-control
+                html2 $ respo.memo/with-memo-frame $ fn ()
+                  respo.render.html/make-string $ comp-typed-reel ({}) opened ({}) ignore-control
+              assert= html1 html2
+              assert= true $ .includes? html1 "|... [truncated: showing first 20000 of "
+              assert= true $ .includes? html1 "|var(--rui-color-border,"
+            :tags $ #{} :js-only :unit
         'comp-typed-reel $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-typed-reel (states reel user-styles on-control)
             assert-type
@@ -895,12 +906,13 @@
             Fn reel.typed/Control (-> Unit) (:features :io :state)
             -> respo.schema/Component
             :generics Op Store
-            :features :state
+            :features :io :state
         'css-reel $ %{} 'CodeEntry
           :code $ quote $ defstyle css-reel
             {} $ |$0 $ {} (:width |60%) (:height |80%) (:right |0px) (:bottom |0px) (:position :fixed)
-              :background-color $ hsl 0 0 100 0.7
-              :border $ str "|1px solid " $ hsl 0 0 90
+              :background-color $ str "|var(--rui-color-surface, " (hsl 0 0 100 0.85) "|)"
+              :color $ str "|var(--rui-color-text, " (hsl 0 0 20) "|)"
+              :border $ str "|1px solid var(--rui-color-border, " (hsl 0 0 90) "|)"
               :font-size 14
               :backdrop-filter "|blur(2px)"
               :z-index 9999
@@ -909,8 +921,34 @@
         'css-snippet $ %{} 'CodeEntry
           :code $ quote $ defstyle css-snippet
             {} $ |$0 $ {} (:font-size 12) (:white-space :pre) (:padding "|16px 0px 200px 0px") (:line-height |20px) (:overflow :auto)
-              :border-top $ str "|1px solid " $ hsl 0 0 94
+              :border-top $ str "|1px solid var(--rui-color-border, " (hsl 0 0 94) "|)"
           :schema $ quote String
+        'format-store-preview $ %{} 'CodeEntry
+          :doc "|Format a Reel store as trimmed Cirru EDN and cap huge previews above 20,000 characters with a size indicator."
+          :code $ quote $ defn format-store-preview (store)
+            let
+                formatted $ trim $ format-cirru-edn store
+                total $ .len formatted
+              if (> total store-preview-max-chars)
+                str
+                  .slice formatted 0 $ Some store-preview-max-chars
+                  , "|\n... [truncated: showing first " store-preview-max-chars "| of " total "| chars]"
+                , formatted
+          :schema $ quote $ Fn T (-> String) (:generics T)
+          :tests $ [] $ %{} 'TestEntry
+            :name |preserves-normal-preview-and-truncates-large-stores
+            :code $ quote $ let
+                small $ {} (:count 3) (:title |demo)
+                huge $ {} $ :payload (.repeat |abcdefghij 2500)
+                huge-preview $ format-store-preview huge
+              assert=
+                trim $ format-cirru-edn small
+                format-store-preview small
+              assert= true $ .includes? huge-preview "|... [truncated: showing first 20000 of "
+              assert= true $ < (.len huge-preview) 20100
+        'init-js-replay! $ %{} 'CodeEntry
+          :code $ quote $ def init-js-replay! (reel.util/install-js-replay-catch!)
+          :schema $ quote Unit
         'render-button $ %{} 'CodeEntry
           :code $ quote $ defn render-button (guide on-click enabled?)
             div
@@ -921,7 +959,7 @@
                     Map respo.schema/StyleKey respo.schema/CssEntryValue
                   assert-type
                     {} (:user-select :none)
-                      :color $ hsl 0 0 90
+                      :color $ str "|var(--rui-color-text-disabled, var(--rui-color-border, " (hsl 0 0 90) "|))"
                     Map respo.schema/StyleKey respo.schema/CssEntryValue
                 , :on-click $ Some $ if enabled? on-click
                   fn (e d!) &unit
@@ -932,6 +970,9 @@
               -> Unit
               :features :io :state
             , Bool (-> respo.schema/Element) (:features :js-ffi)
+        'store-preview-max-chars $ %{} 'CodeEntry
+          :code $ quote $ def store-preview-max-chars 20000
+          :schema $ quote Number
       :ns $ %{} 'NsEntry $ :code
         quote $ ns reel.comp.reel $ :require
           respo.core :refer $ defcomp <> >> div button span list-> memo-comp-by
@@ -945,6 +986,7 @@
           reel.style :as style
           reel.comp.records :refer $ comp-action
           reel.typed-compat :as typed-compat
+          respo.memo :refer $ memo-value-by
     'reel.core $ %{} 'FileEntry
       :defs $ {}
         'LegacyRefresh $ %{} 'CodeEntry
@@ -974,7 +1016,7 @@
                     record-list $ reel.schema/checked-records records
                     apply-fn $ as-legacy-updater updater
                   play-records-loop (respo.schema/state-value store) record-list apply-fn ptr
-          :schema $ quote $ Fn Store Records Updater Pointer (-> respo.schema/StateValue) (:generics Store Records Updater Pointer) (:features :erased-cache :js-ffi :state) (:open :decode)
+          :schema $ quote $ Fn Store Records Updater Pointer (-> respo.schema/StateValue) (:generics Store Records Updater Pointer) (:features :erased-cache :io :js-ffi :state) (:open :decode)
           :tests $ []
             %{} 'TestEntry
               :name |zero-pointer-does-not-consume-records-or-call-updater
@@ -1083,8 +1125,28 @@
                   [] $ [] :op |id
                   , updater 1
               :tags $ #{} :legacy-boundary :unit
+            %{} 'TestEntry (:expect-trap |legacy-schema-mismatch-on-7)
+              :name |js-legacy-replay-failure-propagates-after-error-log
+              :code $ quote $ let
+                  _ $ reel.util/install-js-replay-catch!
+                  records $ [] ([] 5 |id-0 100) ([] 7 |id-1 200)
+                  updater $ fn (store op id time)
+                    fn-type $ Fn Dynamic Dynamic Dynamic Dynamic (-> Dynamic) (:open :decode)
+                    if
+                      = 7 $ decode-map-as op $ quote Number
+                      raise |legacy-schema-mismatch-on-7
+                      str
+                        decode-map-as store $ quote String
+                        decode-map-as op $ quote Number
+                play-records |base records updater 2
+              :tags $ #{} :js-only :legacy-boundary :unit
         'play-records-loop $ %{} 'CodeEntry
-          :code $ quote $ defn play-records-loop (store record-list apply-fn ptr)
+          :code $ quote $ defn play-records-loop (store record-list apply-fn ptr) (play-records-loop-at store record-list apply-fn ptr 0)
+          :schema $ quote $ Fn respo.schema/StateValue (List respo.schema/StateValue)
+            Fn respo.schema/StateValue respo.schema/StateValue respo.schema/StateValue respo.schema/StateValue (-> respo.schema/StateValue) (:features :state)
+            , Number (-> respo.schema/StateValue) (:features :erased-cache :io :js-ffi :state)
+        'play-records-loop-at $ %{} 'CodeEntry
+          :code $ quote $ defn play-records-loop-at (store record-list apply-fn ptr idx)
             if (&= 0 ptr) store $ let
                 first-record $ .unwrap-or (first record-list)
                   respo.schema/state-value $ []
@@ -1092,11 +1154,11 @@
                   (List xs) xs
                   _ $ raise "|Reel record must be a List"
               let[] (op op-id op-time) record $ &let
-                next-store $ apply-fn store op op-id op-time
-                recur next-store (rest record-list) apply-fn $ dec ptr
+                next-store $ replay-legacy-record apply-fn store op op-id op-time idx
+                recur next-store (rest record-list) apply-fn (dec ptr) (inc idx)
           :schema $ quote $ Fn respo.schema/StateValue (List respo.schema/StateValue)
             Fn respo.schema/StateValue respo.schema/StateValue respo.schema/StateValue respo.schema/StateValue (-> respo.schema/StateValue) (:features :state)
-            , Number (-> respo.schema/StateValue) (:features :erased-cache :js-ffi :state)
+            , Number Number (-> respo.schema/StateValue) (:features :erased-cache :io :js-ffi :state)
         'reel-control-op? $ %{} 'CodeEntry
           :code $ quote $ defn reel-control-op? (op)
             if (enum? op)
@@ -1118,7 +1180,6 @@
           :schema $ quote $ Fn T (-> Bool) (:generics T) (:open :reflect)
         'reel-updater $ %{} 'CodeEntry
           :code $ quote $ defn reel-updater (updater reel op)
-            ; println |Name: $ turn-string op
             let
                 reel-map $ match (respo.schema/state-value reel)
                   (Map m)
@@ -1160,24 +1221,22 @@
                                   &map:assoc :pointer $ respo.schema/state-value None
                             (:step)
                               if stopped?
-                                if
-                                  < (count records) 2
-                                  , None $ &let
-                                    step-pointer $ reel.util/unwrap-option pointer
-                                    if
-                                      < step-pointer $ count records
-                                      let
-                                          next-pointer $ inc step-pointer
-                                          next-record $ &list:nth records step-pointer
-                                          next-list $ match next-record
-                                            (List xs) xs
-                                            _ $ raise "|Reel record must be a List"
-                                        let[] (old-op old-id old-time) next-list $ Some $ -> empty-delta
-                                          &map:assoc :pointer $ respo.schema/state-value $ Some next-pointer
-                                          &map:assoc :store $ apply-fn (reel.schema/require-field reel-map :store) old-op old-id old-time
-                                      Some $ -> empty-delta
-                                        &map:assoc :store $ reel.schema/require-field reel-map :base
-                                        &map:assoc :pointer $ respo.schema/state-value $ Some 0
+                                if (empty? records) None $ &let
+                                  step-pointer $ reel.util/unwrap-option pointer
+                                  if
+                                    < step-pointer $ count records
+                                    let
+                                        next-pointer $ inc step-pointer
+                                        next-record $ &list:nth records step-pointer
+                                        next-list $ match next-record
+                                          (List xs) xs
+                                          _ $ raise "|Reel record must be a List"
+                                      let[] (old-op old-id old-time) next-list $ Some $ -> empty-delta
+                                        &map:assoc :pointer $ respo.schema/state-value $ Some next-pointer
+                                        &map:assoc :store $ replay-legacy-record apply-fn (reel.schema/require-field reel-map :store) old-op old-id old-time step-pointer
+                                    Some $ -> empty-delta
+                                      &map:assoc :store $ reel.schema/require-field reel-map :base
+                                      &map:assoc :pointer $ respo.schema/state-value $ Some 0
                                 , None
                             (:merge)
                               Some $ if stopped?
@@ -1228,7 +1287,7 @@
           :schema $ quote $ Fn Updater Reel Op
             -> $ Map Tag respo.schema/StateValue
             :generics Updater Reel Op
-            :features :erased-cache :js-ffi :state
+            :features :erased-cache :io :js-ffi :state
             :open :decode
           :tests $ []
             %{} 'TestEntry
@@ -1321,6 +1380,32 @@
                     raise |callback-failure
                 reel-updater updater source 5
               :tags $ #{} :js-only :legacy-boundary :unit
+            %{} 'TestEntry
+              :name |legacy-step-handles-zero-one-and-multi-record-histories
+              :code $ quote $ let
+                  updater $ fn (store op id time)
+                    fn-type $ Fn Dynamic Dynamic Dynamic Dynamic (-> Dynamic) (:open :decode)
+                    str
+                      decode-map-as store $ quote String
+                      decode-map-as op $ quote Number
+                  empty-paused $ {} (:base |base) (:store |base)
+                    :records $ []
+                    :pointer $ Some 0
+                    :stopped? true
+                  one-at-base $ {} (:base |base) (:store |base)
+                    :records $ [] $ [] 5 |id-1 10
+                    :pointer $ Some 0
+                    :stopped? true
+                  one-stepped $ reel-updater updater one-at-base $ reel.typed/LegacyControlInput :reel/step
+                  one-wrapped $ reel-updater updater one-stepped $ reel.typed/LegacyControlInput :reel/step
+                assert= |base $ reel.schema/require-field
+                  reel-updater updater empty-paused $ reel.typed/LegacyControlInput :reel/step
+                  , :store
+                assert= |base5 $ reel.schema/require-field one-stepped :store
+                assert= (Some 1) (reel.schema/pointer-of one-stepped)
+                assert= |base $ reel.schema/require-field one-wrapped :store
+                assert= (Some 0) (reel.schema/pointer-of one-wrapped)
+              :tags $ #{} :js-only :unit
         'refresh-reel $ %{} 'CodeEntry
           :code $ quote $ defn refresh-reel (reel base updater)
             let
@@ -1345,7 +1430,7 @@
                       (:ok updated) (respo.schema/state-value updated)
                       (:err msg) (raise msg)
                   (:err msg) (raise msg)
-          :schema $ quote $ Fn Reel Base Updater (-> respo.schema/StateValue) (:generics Reel Base Updater) (:features :erased-cache :js-ffi :state) (:open :decode)
+          :schema $ quote $ Fn Reel Base Updater (-> respo.schema/StateValue) (:generics Reel Base Updater) (:features :erased-cache :io :js-ffi :state) (:open :decode)
           :tests $ []
             %{} 'TestEntry (:name |legacy-refresh-checks-record-container)
               :code $ quote $ let
@@ -1440,6 +1525,26 @@
           :schema $ quote $ Fn (List T) Number
             -> $ List T
             :generics T
+        'replay-legacy-record $ %{} 'CodeEntry
+          :code $ quote $ defn replay-legacy-record (apply-fn store op op-id op-time idx)
+            if
+              &= (&get-calcit-backend) :js
+              match @reel.typed/*js-replay-catch
+                (:some catch-fn)
+                  let
+                      *out $ ref $ assert-type None (Option respo.schema/StateValue)
+                    catch-fn
+                      fn ()
+                        reset! *out $ Some $ apply-fn store op op-id op-time
+                        , &unit
+                      fn (err)
+                        error-log! $ str "|[Reel] Failed to replay record #" idx "|: " (to-lispy-string op) "| (" err "|)"
+                    reel.util/unwrap-option @*out
+                (:none) (apply-fn store op op-id op-time)
+              apply-fn store op op-id op-time
+          :schema $ quote $ Fn
+            Fn respo.schema/StateValue respo.schema/StateValue respo.schema/StateValue respo.schema/StateValue (-> respo.schema/StateValue) (:features :state)
+            , respo.schema/StateValue respo.schema/StateValue respo.schema/StateValue respo.schema/StateValue Number (-> respo.schema/StateValue) (:features :io :state)
         'slice-records-from $ %{} 'CodeEntry
           :code $ quote $ defn slice-records-from (records start)
             &list:slice records start $ count records
@@ -1454,6 +1559,7 @@
       :ns $ %{} 'NsEntry $ :code
         quote $ ns reel.core $ :require (js-ffi.shared :as host)
           reel.util :refer $ enum-tag-text
+          respo.schema :refer $ error-log!
     'reel.schema $ %{} 'FileEntry
       :defs $ {}
         'ReelField $ %{} 'CodeEntry
@@ -1769,7 +1875,7 @@
     'reel.test-typed $ %{} 'FileEntry
       :defs $ {}
         'js-test-roots! $ %{} 'CodeEntry
-          :code $ quote $ defn js-test-roots! ()
+          :code $ quote $ defn js-test-roots! () (reel.util/install-js-replay-catch!)
             respo.render.html/make-string $ respo.core/div $ {}
             , reel.comp.reel/comp-typed-reel reel.core/reel-updater &unit
           :schema $ quote $ Fn (-> Unit) (:features :erased-cache :io :js-ffi :state)
@@ -1794,11 +1900,25 @@
                 :records running
               assert= |base5 $ typed/play-records updater |base (:records running) 1
               , &unit
-          :schema $ quote $ Fn (-> Unit)
+          :schema $ quote $ Fn (-> Unit) (:features :io :state)
       :ns $ %{} 'NsEntry $ :code
         quote $ ns reel.test-typed $ :require (reel.typed :as typed)
     'reel.typed $ %{} 'FileEntry
       :defs $ {}
+        '*js-replay-catch $ %{} 'CodeEntry
+          :doc "|Optional JS backend try-js wrapper installed automatically by Reel's JS entry modules so portable native entries stay free of JS-only syntax."
+          :code $ quote $ defref *js-replay-catch
+            assert-type None $ Option $ Fn
+              Fn (-> Unit) (:features :state)
+              Fn String (-> Unit) (:features :io)
+              -> Unit
+              :features :io :state
+          :schema $ quote $ Ref
+            Option $ Fn
+              Fn (-> Unit) (:features :state)
+              Fn String (-> Unit) (:features :io)
+              -> Unit
+              :features :io :state
         'Control $ %{} 'CodeEntry
           :code $ quote $ defenum Control (:toggle) (:recall Number) (:run) (:step) (:merge) (:reset) (:remove Number)
           :schema $ quote EnumDef
@@ -1830,48 +1950,80 @@
                     <= pointer $ count $ :records reel
                     = pointer $ floor pointer
                   recall updater reel pointer
-                  , reel
+                  do
+                    warn-log! $ str "|[Reel] Ignored :recall with out-of-range pointer " pointer "| (expected integer in 0.."
+                      count $ :records reel
+                      , "|)"
+                    , reel
               (:run) (resume updater reel)
               (:step) (step updater reel)
               (:merge) (merge-reel updater reel)
               (:reset) (reset-reel reel)
               (:remove pointer)
                 if
-                  = (:pointer reel) (Some pointer)
+                  and (> pointer 0)
+                    = (:pointer reel) (Some pointer)
                   remove-current updater reel
-                  , reel
+                  do
+                    warn-log! $ match (:pointer reel)
+                      (:some current)
+                        if (&= pointer 0) "|[Reel] Ignored :remove for pointer 0 (:base cannot be removed)" $ str "|[Reel] Ignored :remove for pointer " pointer "| (current pointer is " current "|)"
+                      (:none) (str "|[Reel] Ignored :remove for pointer " pointer "| (reel is not paused at a recalled pointer)")
+                    , reel
           :schema $ quote $ Fn
             Fn Store Op String Number $ -> Store
             State Op Store
             , Control
               -> $ State Op Store
               :generics Op Store
-          :tests $ [] $ %{} 'TestEntry (:name |dispatch-equivalence)
-            :code $ quote $ let
-                updater $ fn (store op id time)
-                  fn-type $ Fn String Number String Number $ -> String
-                  str store op
-                live $ record-op updater
-                  record-op updater
+              :features :io :state
+          :tests $ []
+            %{} 'TestEntry (:name |dispatch-equivalence)
+              :code $ quote $ let
+                  updater $ fn (store op id time)
+                    fn-type $ Fn String Number String Number $ -> String
+                    str store op
+                  live $ record-op updater
+                    record-op updater
+                      assert-type (new-reel |base) (State Number String)
+                      , 5 |one 10
+                    , 7 |two 20
+                  paused $ recall updater live 1
+                do
+                  assert= (toggle-display live)
+                    apply-control updater live $ Control :toggle
+                  assert= paused $ apply-control updater live $ Control :recall 1
+                  assert= (resume updater paused)
+                    apply-control updater paused $ Control :run
+                  assert= (step updater paused)
+                    apply-control updater paused $ Control :step
+                  assert= (merge-reel updater paused)
+                    apply-control updater paused $ Control :merge
+                  assert= (reset-reel paused)
+                    apply-control updater paused $ Control :reset
+                  assert= (remove-current updater paused)
+                    apply-control updater paused $ Control :remove 1
+                  assert= paused $ apply-control updater paused $ Control :remove 2
+            %{} 'TestEntry (:name |ignored-recall-and-remove-preserve-state)
+              :code $ quote $ let
+                  updater $ fn (store op id time)
+                    fn-type $ Fn String Number String Number $ -> String
+                    str store op
+                  one $ record-op updater
                     assert-type (new-reel |base) (State Number String)
                     , 5 |one 10
-                  , 7 |two 20
-                paused $ recall updater live 1
-              do
-                assert= (toggle-display live)
-                  apply-control updater live $ Control :toggle
-                assert= paused $ apply-control updater live $ Control :recall 1
-                assert= (resume updater paused)
-                  apply-control updater paused $ Control :run
-                assert= (step updater paused)
-                  apply-control updater paused $ Control :step
-                assert= (merge-reel updater paused)
-                  apply-control updater paused $ Control :merge
-                assert= (reset-reel paused)
-                  apply-control updater paused $ Control :reset
-                assert= (remove-current updater paused)
-                  apply-control updater paused $ Control :remove 1
-                assert= paused $ apply-control updater paused $ Control :remove 2
+                  at-base $ apply-control updater one $ Control :recall 0
+                  stepped $ apply-control updater at-base $ Control :step
+                do
+                  assert= |base $ :store at-base
+                  assert= |base5 $ :store stepped
+                  assert= (Some 1) (:pointer stepped)
+                  assert= one $ apply-control updater one $ Control :recall -1
+                  assert= one $ apply-control updater one $ Control :recall 2
+                  assert= one $ apply-control updater one $ Control :recall 0.5
+                  assert= one $ apply-control updater one $ Control :remove 1
+                  assert= at-base $ apply-control updater at-base $ Control :remove 0
+                  assert= stepped $ apply-control updater stepped $ Control :remove 2
         'bind-reel-states $ %{} 'CodeEntry
           :doc "|Read `:states` from `(:store reel)` (defaulting to an empty States map when absent) and bind a scoped `state-op` constructor via `respo.hooks/bind-states-op`."
           :code $ quote $ defn bind-reel-states (reel state-op)
@@ -2079,6 +2231,7 @@
             State Op Store
             -> $ State Op Store
             :generics Op Store
+            :features :io :state
           :tests $ [] $ %{} 'TestEntry (:name |paused-and-live-merge)
             :code $ quote $ let
                 updater $ fn (store op id time)
@@ -2133,24 +2286,59 @@
                 assert= false $ :merged? reel
         'play-records $ %{} 'CodeEntry
           :code $ quote $ defn play-records (updater base records limit)
-            foldl (&list:slice records 0 limit) base $ fn (store record)
-              fn-type $ Fn Store (reel.typed/Record Op) (-> Store)
-              updater store (:op record) (:id record) (:time record)
+            play-records-loop updater base records 0 $ &min (&max 0 limit) (count records)
           :schema $ quote $ Fn
             Fn Store Op String Number $ -> Store
             , Store
               List $ reel.typed/Record Op
-              , Number (-> Store) (:generics Op Store)
-          :tests $ [] $ %{} 'TestEntry (:name |replay-prefix)
-            :code $ quote $ let
-                updater $ fn (store op id time)
-                  fn-type $ Fn String Number String Number $ -> String
-                  str store op
-                records $ [] (new-record 5 |id-1 100) (new-record 7 |id-2 200)
-              do
-                assert= |base $ play-records updater |base records 0
-                assert= |base5 $ play-records updater |base records 1
-                assert= |base57 $ play-records updater |base records 2
+              , Number (-> Store) (:generics Op Store) (:features :io :state)
+          :tests $ []
+            %{} 'TestEntry (:name |replay-prefix)
+              :code $ quote $ let
+                  updater $ fn (store op id time)
+                    fn-type $ Fn String Number String Number $ -> String
+                    str store op
+                  records $ [] (new-record 5 |id-1 100) (new-record 7 |id-2 200)
+                do
+                  assert= |base $ play-records updater |base records 0
+                  assert= |base5 $ play-records updater |base records 1
+                  assert= |base57 $ play-records updater |base records 2
+            %{} 'TestEntry (:expect-trap |schema-mismatch-on-7) (:name |js-replay-failure-propagates-after-error-log)
+              :code $ quote $ let
+                  _ $ reel.util/install-js-replay-catch!
+                  updater $ fn (store op id time)
+                    fn-type $ Fn String Number String Number $ -> String
+                    if (= op 7) (raise |schema-mismatch-on-7) (str store op)
+                  records $ [] (new-record 5 |id-0 100) (new-record 7 |id-1 200)
+                play-records updater |base records 2
+              :tags $ #{} :js-only :unit
+        'play-records-loop $ %{} 'CodeEntry
+          :code $ quote $ defn play-records-loop (updater store records idx end)
+            if (>= idx end) store $ let
+                record $ &list:nth records idx
+                op $ :op record
+                next-store $ if
+                  &= (&get-calcit-backend) :js
+                  match @*js-replay-catch
+                    (:some catch-fn)
+                      let
+                          *out $ ref $ assert-type None (Option Store)
+                        catch-fn
+                          fn ()
+                            reset! *out $ Some $ updater store op (:id record) (:time record)
+                            , &unit
+                          fn (err)
+                            error-log! $ str "|[Reel] Failed to replay record #" idx "|: " (to-lispy-string op) "| (" err "|)"
+                        reel.util/unwrap-option @*out
+                    (:none)
+                      updater store op (:id record) (:time record)
+                  updater store op (:id record) (:time record)
+              recur updater next-store records (inc idx) end
+          :schema $ quote $ Fn
+            Fn Store Op String Number $ -> Store
+            , Store
+              List $ reel.typed/Record Op
+              , Number Number (-> Store) (:generics Op Store) (:features :io :state)
         'recall $ %{} 'CodeEntry
           :code $ quote $ defn recall (updater reel pointer)
             assert "|Reel pointer must be an integer within the record range" $ and (>= pointer 0)
@@ -2166,6 +2354,7 @@
             , Number
               -> $ State Op Store
               :generics Op Store
+              :features :io :state
           :tests $ [] $ %{} 'TestEntry (:name |recall-queue-resume)
             :code $ quote $ let
                 updater $ fn (store op id time)
@@ -2239,6 +2428,7 @@
             , Store
               -> $ State Op Store
               :generics Op Store
+              :features :io :state
         'remove-current $ %{} 'CodeEntry
           :code $ quote $ defn remove-current (updater reel)
             if (:stopped? reel)
@@ -2256,6 +2446,7 @@
             State Op Store
             -> $ State Op Store
             :generics Op Store
+            :features :io :state
         'reset-reel $ %{} 'CodeEntry
           :code $ quote $ defn reset-reel (reel)
             if (:stopped? reel)
@@ -2304,22 +2495,19 @@
             State Op Store
             -> $ State Op Store
             :generics Op Store
+            :features :io :state
         'step $ %{} 'CodeEntry
           :code $ quote $ defn step (updater reel)
             if
               and (:stopped? reel)
-                >=
-                  count $ :records reel
-                  , 2
+                not $ empty? $ :records reel
               let
                   pointer $ reel.util/unwrap-option $ :pointer reel
                 if
                   < pointer $ count $ :records reel
                   struct-with reel
                     :pointer $ Some $ inc pointer
-                    :store $ play-records updater (:store reel)
-                      &list:slice (:records reel) pointer $ inc pointer
-                      , 1
+                    :store $ play-records-loop updater (:store reel) (:records reel) pointer $ inc pointer
                   struct-with reel
                     :pointer $ Some 0
                     :store $ :base reel
@@ -2329,35 +2517,70 @@
             State Op Store
             -> $ State Op Store
             :generics Op Store
-          :tests $ [] $ %{} 'TestEntry (:name |stepping-and-removal)
-            :code $ quote $ let
-                updater $ fn (store op id time)
-                  fn-type $ Fn String Number String Number $ -> String
-                  str store op
-                one $ record-op updater
-                  assert-type (new-reel |base) (State Number String)
-                  , 5 |one 10
-                live $ record-op updater (record-op updater one 7 |two 20) 9 |three 30
-                zero $ recall updater live 0
-                step-one $ step updater zero
-                step-two $ step updater step-one
-                removed $ remove-current updater step-two
-              do
-                assert= live $ step updater live
-                assert= |base5 $ :store step-one
-                assert= |base57 $ :store step-two
-                assert= |base $ :store $ step updater (step updater step-two)
-                assert= |base5 $ :store removed
-                assert= (Some 1) (:pointer removed)
-                assert=
-                  [] (new-record 5 |one 10) (new-record 9 |three 30)
-                  :records removed
-                assert= |base59 $ :store $ resume updater removed
-                assert= live $ remove-current updater live
-                assert= zero $ remove-current updater zero
-                let
-                    one-paused $ recall updater one 0
-                  assert= one-paused $ step updater one-paused
+            :features :io :state
+          :tests $ []
+            %{} 'TestEntry (:name |stepping-and-removal)
+              :code $ quote $ let
+                  updater $ fn (store op id time)
+                    fn-type $ Fn String Number String Number $ -> String
+                    str store op
+                  one $ record-op updater
+                    assert-type (new-reel |base) (State Number String)
+                    , 5 |one 10
+                  live $ record-op updater (record-op updater one 7 |two 20) 9 |three 30
+                  zero $ recall updater live 0
+                  step-one $ step updater zero
+                  step-two $ step updater step-one
+                  removed $ remove-current updater step-two
+                do
+                  assert= live $ step updater live
+                  assert= |base5 $ :store step-one
+                  assert= |base57 $ :store step-two
+                  assert= |base $ :store $ step updater (step updater step-two)
+                  assert= |base5 $ :store removed
+                  assert= (Some 1) (:pointer removed)
+                  assert=
+                    [] (new-record 5 |one 10) (new-record 9 |three 30)
+                    :records removed
+                  assert= |base59 $ :store $ resume updater removed
+                  assert= live $ remove-current updater live
+                  assert= zero $ remove-current updater zero
+                  let
+                      one-paused $ recall updater one 0
+                      one-stepped $ step updater one-paused
+                      one-wrapped $ step updater one-stepped
+                    assert= |base5 $ :store one-stepped
+                    assert= (Some 1) (:pointer one-stepped)
+                    assert= true $ :stopped? one-stepped
+                    assert= |base $ :store one-wrapped
+                    assert= (Some 0) (:pointer one-wrapped)
+            %{} 'TestEntry (:name |zero-one-and-multi-record-histories)
+              :code $ quote $ let
+                  updater $ fn (store op id time)
+                    fn-type $ Fn String Number String Number $ -> String
+                    str store op
+                  empty-live $ assert-type (new-reel |base) (State Number String)
+                  empty-paused $ recall updater empty-live 0
+                  one-live $ record-op updater empty-live 5 |one 10
+                  one-at-base $ recall updater one-live 0
+                  one-at-end $ step updater one-at-base
+                  two-live $ record-op updater one-live 7 |two 20
+                  two-at-base $ recall updater two-live 0
+                  two-at-one $ step updater two-at-base
+                  two-at-two $ step updater two-at-one
+                  two-wrapped $ step updater two-at-two
+                do
+                  assert= empty-live $ step updater empty-live
+                  assert= empty-paused $ step updater empty-paused
+                  assert= one-live $ step updater one-live
+                  assert= |base5 $ :store one-at-end
+                  assert= (Some 1) (:pointer one-at-end)
+                  assert= one-at-base $ step updater one-at-end
+                  assert= |base5 $ :store two-at-one
+                  assert= (Some 1) (:pointer two-at-one)
+                  assert= |base57 $ :store two-at-two
+                  assert= (Some 2) (:pointer two-at-two)
+                  assert= two-at-base two-wrapped
         'toggle-display $ %{} 'CodeEntry
           :code $ quote $ defn toggle-display (reel)
             struct-with reel $ :display? $ not (:display? reel)
@@ -2368,6 +2591,7 @@
         quote $ ns reel.typed $ :require
           respo.hooks :refer $ bind-states-op
           reel.schema :refer $ field-or
+          respo.schema :refer $ warn-log! error-log!
     'reel.typed-compat $ %{} 'FileEntry
       :defs $ {} $ 'view-data
         %{} 'CodeEntry
@@ -2439,6 +2663,24 @@
         'browser-window $ %{} 'CodeEntry
           :code $ quote $ defn browser-window () (browser/window-host)
           :schema $ quote $ Fn (-> browser/WindowHost) (:features :js-ffi)
+        'devtools-key-matches? $ %{} 'CodeEntry
+          :doc "|Match a configured devtools shortcut key against KeyboardEvent.key case-insensitively."
+          :code $ quote $ defn devtools-key-matches? (expected actual)
+            and
+              not $ .empty? expected
+              =
+                .to-lower-case $ js-string expected
+                .to-lower-case $ js-string actual
+          :schema $ quote $ Fn String String (-> Bool) (:features :js-ffi)
+          :tests $ [] $ %{} 'TestEntry (:name |matches-keyboard-key-case-insensitively)
+            :code $ quote $ do
+              assert= true $ devtools-key-matches? |k |k
+              assert= true $ devtools-key-matches? |k |K
+              assert= true $ devtools-key-matches? |K |k
+              assert= false $ devtools-key-matches? |k |j
+              assert= false $ devtools-key-matches? | |
+              assert= false $ devtools-key-matches? | |k
+            :tags $ #{} :js-only :unit
         'enum-tag-text $ %{} 'CodeEntry
           :doc "|Extract the variant tag text (e.g. :reel/toggle) from an enum value without dynamic &enum:nth."
           :code $ quote $ defn enum-tag-text (value)
@@ -2470,6 +2712,16 @@
                   (:none) |
               (:err _) |
           :schema $ quote $ Fn T (-> String) (:generics T)
+        'install-js-replay-catch! $ %{} 'CodeEntry
+          :doc "|Register the JS try-js replay error hook into reel.typed/*js-replay-catch when running on the :js backend."
+          :code $ quote $ defn install-js-replay-catch! ()
+            if
+              &= (&get-calcit-backend) :js
+              do
+                reset! reel.typed/*js-replay-catch $ Some run-with-js-catch!
+                , &unit
+              , &unit
+          :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
         'keyboard-code $ %{} 'CodeEntry
           :code $ quote $ defn keyboard-code (keyboard)
             match
@@ -2488,13 +2740,13 @@
             -> Unit
             :features :io :js-ffi :state
         'listen-devtools-toggle! $ %{} 'CodeEntry
-          :code $ quote $ defn listen-devtools-toggle! (keyboard toggle!)
+          :code $ quote $ defn listen-devtools-toggle! (keyboard toggle!) (install-js-replay-catch!)
             browser/add-event-listener! |keydown $ fn (event)
-              let
+              if (browser/event-is-composing? event) &unit $ let
                   keyboard-event $ browser/keyboard-event-host event
                 if
                   and (keyboard-event :shift-key?) (keyboard-event :meta-key?) (keyboard-event :alt-key?)
-                    = (keyboard-code keyboard) (keyboard-event :key-code)
+                    devtools-key-matches? keyboard $ keyboard-event :key
                   do (toggle!) &unit
                   , &unit
             , &unit
@@ -2505,7 +2757,7 @@
         'map-indexed-dynamic $ %{} 'CodeEntry
           :code $ quote $ defn map-indexed-dynamic (xs f) (map-indexed xs f)
           :schema $ quote $ Fn (List T)
-            Fn Number T $ -> R
+            Fn Number T (-> R) (:features :pass)
             -> $ List R
             :generics T R
           :tests $ []
@@ -2527,14 +2779,41 @@
                 map-indexed-dynamic ([] |a |abc)
                   fn (index text) (.len text)
               :tags $ #{} :unit
-        'santinize-html-text $ %{} 'CodeEntry
-          :code $ quote $ defn santinize-html-text (content)
+        'run-with-js-catch! $ %{} 'CodeEntry
+          :doc "|Execute run! and on the :js backend invoke on-err! with the thrown message before rethrowing."
+          :code $ quote $ defn run-with-js-catch! (run! on-err!)
+            if
+              &= (&get-calcit-backend) :js
+              match
+                try-js $ do (run!) &unit
+                (:ok _) &unit
+                (:err err)
+                  do (on-err! err) (raise err)
+              run!
+          :schema $ quote $ Fn
+            Fn (-> Unit) (:features :state)
+            Fn String (-> Unit) (:features :io)
+            -> Unit
+            :features :io :js-ffi :state
+        'sanitize-html-text $ %{} 'CodeEntry
+          :doc "|Escape HTML entities (&, <, >) and spaces for plain-text preview tabs."
+          :code $ quote $ defn sanitize-html-text (content)
             &str:replace
               &str:replace
                 &str:replace (&str:replace content |& |&amp;) |< |&lt;
                 , |> |&gt;
               , "| " |&nbsp;
           :schema $ quote $ Fn String (-> String)
+          :tests $ [] $ %{} 'TestEntry (:name |escapes-html-entities-and-spaces)
+            :code $ quote $ do
+              assert= |&lt;div&nbsp;a='1'&amp;b&gt; $ sanitize-html-text "|<div a='1'&b>"
+              assert= |plain $ sanitize-html-text |plain
+        'santinize-html-text $ %{} 'CodeEntry
+          :doc "|Backward-compatible alias for sanitize-html-text."
+          :code $ quote $ defn santinize-html-text (content) (sanitize-html-text content)
+          :schema $ quote $ Fn String (-> String)
+          :tests $ [] $ %{} 'TestEntry (:name |alias-matches-sanitize-html-text)
+            :code $ quote $ assert= (sanitize-html-text "|a & <b>") (santinize-html-text "|a & <b>")
         'tab-echo! $ %{} 'CodeEntry
           :doc "|Open the data in a new tab: :json or :edn as plain text, or by default in the EDN tree viewer. Moved from respo-ui.util so Reel no longer depends on respo-ui."
           :code $ quote $ defn tab-echo! (data format)
@@ -2542,32 +2821,32 @@
               :json $ let
                   content $ js-ffi.contract/expect-string |JSON.stringify $ js/JSON.stringify (calcit.js/to-js-data data) js/undefined 2
                 (browser/window-open |about:blank) .fold
-                  fn () &unit
+                  fn () $ warn-log! "|[Reel] window.open was blocked by the browser popup blocker"
                   fn (window)
                     let
                         document window.:document
                       match (js-nullish->option document.:body)
                         (:some body)
-                          browser/element-set-inner-html! body $ str |<pre> (santinize-html-text content) |</pre>
+                          browser/element-set-inner-html! body $ str |<pre> (sanitize-html-text content) |</pre>
                         (:none) &unit
                     , &unit
               :edn $ let
                   content $ format-cirru-edn data
                 (browser/window-open |about:blank) .fold
-                  fn () &unit
+                  fn () $ warn-log! "|[Reel] window.open was blocked by the browser popup blocker"
                   fn (window)
                     let
                         document window.:document
                       match (js-nullish->option document.:body)
                         (:some body)
-                          browser/element-set-inner-html! body $ str |<pre> (santinize-html-text content) |</pre>
+                          browser/element-set-inner-html! body $ str |<pre> (sanitize-html-text content) |</pre>
                         (:none) &unit
                     , &unit
               _ $ let
                   content $ format-cirru-edn $ TabEcho :tab-echo data
                   app |https://r.tiye.me/Memkits/edn-tree-viewer/?mode=dev
                 (browser/window-open app) .fold
-                  fn () &unit
+                  fn () $ warn-log! "|[Reel] window.open was blocked by the browser popup blocker"
                   fn (window)
                     browser/set-timeout!
                       fn () $ window .post-message! content |https://r.tiye.me
@@ -2577,7 +2856,7 @@
                       , 200
                     , &unit
             , &unit
-          :schema $ quote $ Fn Data (Option Tag) (-> Unit) (:generics Data) (:features :js-ffi)
+          :schema $ quote $ Fn Data (Option Tag) (-> Unit) (:generics Data) (:features :io :js-ffi)
         'unwrap-option $ %{} 'CodeEntry
           :code $ quote $ defn unwrap-option (o)
             match o
@@ -2613,11 +2892,11 @@
               :code $ quote $ let
                   calls $ ref 0
                   record $ fn (value-option)
-                    fn-type $ Fn (Option Dynamic) (-> Dynamic) (:open :decode) (:features :state)
+                    fn-type $ Fn (Option respo.schema/StateValue) (-> respo.schema/StateValue) (:features :state)
                     reset! calls $ inc @calls
                     match value-option
                       (:some value) value
-                      (:none) :absent
+                      (:none) (respo.schema/state-value :absent)
                   source $ {}
                     :nil-value $
                       fn ()
@@ -2629,9 +2908,8 @@
                     :zero-value 0
                     :empty-value |
                   absent $ update-map-dynamic source :missing record
-                assert= :absent $ .unwrap $ get
-                  decode-map-as absent $ quote Map
-                  , :missing
+                assert= (respo.schema/state-value :absent)
+                  .unwrap $ get absent $ respo.schema/state-value :missing
                 assert= source $ update-map-dynamic source :nil-value record
                 assert= source $ update-map-dynamic source :false-value record
                 assert= source $ update-map-dynamic source :zero-value record
@@ -2652,19 +2930,22 @@
             %{} 'TestEntry (:expect-trap "|[reel] expected map") (:name |rejects-string-target)
               :code $ quote $ update-map-dynamic |wrong :value
                 fn (v)
-                  fn-type $ Fn (Option Dynamic) (-> Dynamic) (:open :decode)
+                  fn-type $ Fn (Option respo.schema/StateValue)
+                    -> $ Option respo.schema/StateValue
                   , v
               :tags $ #{} :migration :unit
             %{} 'TestEntry (:expect-trap "|[reel] expected map") (:name |rejects-list-target)
               :code $ quote $ update-map-dynamic ([]) 0
                 fn (v)
-                  fn-type $ Fn (Option Dynamic) (-> Dynamic) (:open :decode)
+                  fn-type $ Fn (Option respo.schema/StateValue)
+                    -> $ Option respo.schema/StateValue
                   , v
               :tags $ #{} :migration :unit
             %{} 'TestEntry (:expect-trap "|[reel] expected map") (:name |rejects-struct-target)
               :code $ quote $ update-map-dynamic (reel.typed/Record :op 1 :id |record :time 0) :op
                 fn (v)
-                  fn-type $ Fn (Option Dynamic) (-> Dynamic) (:open :decode)
+                  fn-type $ Fn (Option respo.schema/StateValue)
+                    -> $ Option respo.schema/StateValue
                   , v
               :tags $ #{} :migration :unit
             %{} 'TestEntry (:expect-trap |callback-failure) (:name |propagates-callback-failure)
@@ -2672,8 +2953,9 @@
                 {} $ :zero-value 0
                 , :zero-value
                   fn (value)
-                    fn-type $ Fn (Option Dynamic) (-> Dynamic) (:open :decode)
+                    fn-type $ Fn (Option respo.schema/StateValue) (-> respo.schema/StateValue)
                     raise |callback-failure
               :tags $ #{} :migration :unit
       :ns $ %{} 'NsEntry $ :code
         quote $ ns reel.util $ :require (js-ffi.browser :as browser)
+          respo.schema :refer $ warn-log!

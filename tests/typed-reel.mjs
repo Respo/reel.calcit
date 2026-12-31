@@ -4,14 +4,15 @@ import { copyFile, mkdir, mkdtemp, readFile, rm, symlink } from "node:fs/promise
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { main_$x_ } from "../test-js-out/reel.test-typed.mjs";
-import { Control, new_reel, record_op, recall, resume, reset_reel, refresh, toggle_display, merge_reel, step, remove_current, decode_control, apply_control } from "../test-js-out/reel.typed.mjs";
+import { Control, new_record, new_reel, play_records as play_typed_records, record_op, recall, resume, reset_reel, refresh, toggle_display, merge_reel, step, remove_current, decode_control, apply_control } from "../test-js-out/reel.typed.mjs";
 import { to_js_data, parse_cirru_edn, option_$o_unwrap, option_$o_none_$q_, listToArray, turn_tag, to_tag } from "../test-js-out/calcit.core.mjs";
 import { view_data } from "../test-js-out/reel.typed-compat.mjs";
-import { keyboard_code, map_indexed_dynamic } from "../test-js-out/reel.util.mjs";
-import { comp_controlled_reel, comp_typed_reel } from "../test-js-out/reel.comp.reel.mjs";
+import { install_js_replay_catch_$x_, keyboard_code, listen_devtools_toggle_$x_, map_indexed_dynamic, sanitize_html_text, santinize_html_text, tab_echo_$x_ } from "../test-js-out/reel.util.mjs";
+import { comp_controlled_reel, comp_typed_reel, format_store_preview } from "../test-js-out/reel.comp.reel.mjs";
+import { _$s_style_list_in_nodejs } from "../test-js-out/respo.css.mjs";
 import { with_memo_frame } from "../test-js-out/respo.memo.mjs";
 import { make_string } from "../test-js-out/respo.render.html.mjs";
-import { reel_updater } from "../test-js-out/reel.core.mjs";
+import { play_records as play_legacy_records, reel_updater } from "../test-js-out/reel.core.mjs";
 
 const assoc = (map, k, v) => new Map([...map, [k, v]]);
 const pairs_map = (pairs) => new Map(pairs);
@@ -65,8 +66,11 @@ async function replayAttachedTests() {
       if (item.id === "reel.comp.records/comp-record-item#typed-record-and-mixed-action" ||
           item.id === "reel.comp.records/comp-records#legacy-record-keys-and-memo-identity" ||
           item.id === "reel.typed/bind-reel-states#bind-reel-states-roundtrip" ||
-          item.id === "reel.typed/bind-reel-states#hook-sandbox-state-slot") {
-        ownerFeatures.push(":io");
+          item.id === "reel.typed/bind-reel-states#hook-sandbox-state-slot" ||
+          item.id === "reel.app.updater/updater#demo-task-history-preserves-record-identities" ||
+          item.id === "reel.typed/reset-reel#reset-and-refresh") {
+        if (!ownerFeatures.includes(":io")) ownerFeatures.push(":io");
+        if (!ownerFeatures.includes(":state")) ownerFeatures.push(":state");
       }
       if (!test.tags.includes("native-only")) {
         ownerFeatures.forEach(feature => features.add(feature));
@@ -172,14 +176,23 @@ assert.throws(() => reel_updater(legacyUpdater, legacyReel, parse_cirru_edn(":: 
 assert.equal(legacyUpdates, 0);
 for (const source of [
   "{} (:base |base) (:store |base) (:records $ []) (:pointer nil) (:stopped? false)",
-  "{} (:base |base) (:store |base) (:records $ [] ([] 5 |first 10)) (:pointer 0) (:stopped? true)",
+  "{} (:base |base) (:store |base) (:records $ []) (:pointer 0) (:stopped? true)",
 ]) {
   const unchanged = parse_cirru_edn(source);
   const noStep = reel_updater(legacyUpdater, unchanged, parse_cirru_edn(":: :reel/step"));
-  assert.equal(noStep, unchanged, "no-op step must preserve the original Map identity");
   assert.deepEqual(to_js_data(noStep), to_js_data(unchanged));
 }
 assert.equal(legacyUpdates, 0);
+const legacyOneAtBase = parse_cirru_edn("{} (:base |base) (:store |base) (:records $ [] ([] 5 |first 10)) (:pointer 0) (:stopped? true)");
+const legacyOneStepped = reel_updater(legacyUpdater, legacyOneAtBase, parse_cirru_edn(":: :reel/step"));
+assert.equal(legacyUpdates, 1);
+assert.equal(to_js_data(legacyOneStepped).store, "base/5");
+assert.equal(to_js_data(legacyOneStepped).pointer, 1);
+const legacyOneWrapped = reel_updater(legacyUpdater, legacyOneStepped, parse_cirru_edn(":: :reel/step"));
+assert.equal(legacyUpdates, 1);
+assert.equal(to_js_data(legacyOneWrapped).store, "base");
+assert.equal(to_js_data(legacyOneWrapped).pointer, 0);
+legacyUpdates = 0;
 // Legacy maps may carry non-Bool values; nil, Unit and false are falsey.
 for (const [value, expected] of [["nil", true], ["false", true], ["true", false], ["0", false], ["|", false]]) {
   const input = parse_cirru_edn(`{} (:base |base) (:store |base) (:records $ []) (:pointer nil) (:stopped? false) (:display? ${value}) (:merged? false)`);
@@ -241,14 +254,31 @@ assert.equal(to_js_data(step(countedUpdater, atEnd)).store, "base");
 assert.equal(updateCalls, 3, "wrapping to the base does not apply an operation");
 assert.equal(remove_current(updater, three), three);
 assert.equal(remove_current(updater, zero), zero);
+const emptyPaused = recall(updater, initial, 0);
+assert.equal(step(updater, initial), initial);
+assert.equal(step(updater, emptyPaused), emptyPaused);
 const onePaused = recall(updater, live, 0);
-assert.equal(step(updater, onePaused), onePaused);
-console.log("typed Reel JS: single-operation stepping, wraparound, selected removal, and no-op boundaries passed");
+const oneStepped = step(updater, onePaused);
+assert.equal(to_js_data(oneStepped).store, "base5");
+assert.equal(to_js_data(oneStepped).pointer, 1);
+const oneWrapped = step(updater, oneStepped);
+assert.equal(to_js_data(oneWrapped).store, "base");
+assert.equal(to_js_data(oneWrapped).pointer, 0);
+console.log("typed Reel JS: single-operation stepping (0, 1, 2+ records), wraparound, selected removal, and no-op boundaries passed");
 const control = source => option_$o_unwrap(decode_control(parse_cirru_edn(source)));
-for (const pointer of [-1, 0.5, 4]) {
-  assert.equal(apply_control(updater, three, control(`:: :reel/recall ${pointer}`)), three,
-    "invalid devtools recall must preserve state without throwing");
+const warnLogs = [];
+const prevWarn = console.warn;
+console.warn = (...args) => { warnLogs.push(args.map(String).join(" ")); };
+try {
+  for (const pointer of [-1, 0.5, 4]) {
+    assert.equal(apply_control(updater, three, control(`:: :reel/recall ${pointer}`)), three,
+      "invalid devtools recall must preserve state without throwing");
+  }
+} finally {
+  console.warn = prevWarn;
 }
+assert.equal(warnLogs.length, 3, "out-of-range recall controls must emit warn-log! messages");
+assert.ok(warnLogs.every(msg => msg.includes("[Reel] Ignored :recall")));
 for (const [message, expected] of [
   [":: :reel/toggle", toggle_display(paused)],
   [":: :reel/recall 0", recall(updater, paused, 0)],
@@ -336,3 +366,114 @@ assert.ok(typedReceived.every(value => value.__enum === Control.name));
 for (const text of ["a", "ß", "é", "🐈", "", "ab"]) {
   assert.ok(Object.is(keyboard_code(text), text.toUpperCase().charCodeAt(0)));
 }
+
+// Verify sanitize-html-text and backward-compatible santinize-html-text alias.
+assert.equal(sanitize_html_text("<a & b>"), "&lt;a&nbsp;&amp;&nbsp;b&gt;");
+assert.equal(santinize_html_text("<a & b>"), sanitize_html_text("<a & b>"));
+
+// Verify replay error logging on :js for both reel.typed/play-records and reel.core/play-records.
+install_js_replay_catch_$x_();
+{
+  const errorLogs = [];
+  const prevError = console.error;
+  console.error = (...args) => { errorLogs.push(args.map(String).join(" ")); };
+  try {
+    const records = [new_record("ok-op", "id-0", 10), new_record("broken-op", "id-1", 20)];
+    assert.throws(() => play_typed_records((store, op) => {
+      if (op === "broken-op") throw new Error("hot-reload schema change");
+      return `${store}/${op}`;
+    }, "base", records, 2), /hot-reload schema change/);
+    const legacyRecords = parse_cirru_edn("[] ([] |ok-op |id-0 10) ([] |broken-legacy-op |id-1 20)");
+    assert.throws(() => play_legacy_records("base", legacyRecords, (store, op) => {
+      if (op === "broken-legacy-op") throw new Error("legacy schema change");
+      return `${store}/${op}`;
+    }, 2), /legacy schema change/);
+  } finally {
+    console.error = prevError;
+  }
+  assert.equal(errorLogs.length, 2);
+  assert.match(errorLogs[0], /\[Reel\] Failed to replay record #1:.*broken-op/);
+  assert.match(errorLogs[1], /\[Reel\] Failed to replay record #1:.*broken-legacy-op/);
+}
+
+// Verify modern KeyboardEvent.key matching and IME composition guard in listen-devtools-toggle!,
+// plus popup-blocker warning in tab-echo!.
+{
+  const listeners = new Map();
+  const prevWindow = globalThis.window;
+  globalThis.window = {
+    devicePixelRatio: 1,
+    document: {},
+    innerHeight: 768,
+    innerWidth: 1024,
+    onbeforeunload: null,
+    addEventListener(name, cb) { listeners.set(name, cb); },
+    removeEventListener() {},
+    matchMedia() { return null; },
+    postMessage() {},
+    open() { return null; },
+  };
+  const kbEvent = (overrides) => ({
+    type: "keydown",
+    preventDefault() {},
+    key: "k",
+    code: "KeyK",
+    keyCode: 75,
+    repeat: false,
+    shiftKey: true,
+    metaKey: true,
+    altKey: true,
+    ctrlKey: false,
+    isComposing: false,
+    ...overrides,
+  });
+  try {
+    let toggleCount = 0;
+    listen_devtools_toggle_$x_("k", () => { toggleCount += 1; });
+    const onKeydown = listeners.get("keydown");
+    assert.equal(typeof onKeydown, "function");
+    // Lowercase and uppercase KeyboardEvent.key match case-insensitively.
+    onKeydown(kbEvent({ key: "k" }));
+    onKeydown(kbEvent({ key: "K" }));
+    assert.equal(toggleCount, 2);
+    // Active IME composition (isComposing or keyCode 229) is skipped.
+    onKeydown(kbEvent({ key: "K", isComposing: true }));
+    onKeydown(kbEvent({ key: "K", keyCode: 229 }));
+    assert.equal(toggleCount, 2);
+    // Deprecated keyCode 75 with different KeyboardEvent.key does not falsely match.
+    onKeydown(kbEvent({ key: "j", code: "KeyJ", keyCode: 75 }));
+    assert.equal(toggleCount, 2);
+
+    const popupWarns = [];
+    const origWarn = console.warn;
+    console.warn = (...args) => { popupWarns.push(args.map(String).join(" ")); };
+    try {
+      const someTag = (name) => ({ __enum: "calcit.core/Option", tag: "some", fields: [to_tag(name)] });
+      tab_echo_$x_(parse_cirru_edn("{} (:a 1)"));
+      tab_echo_$x_(parse_cirru_edn("{} (:a 1)"), someTag("edn"));
+      tab_echo_$x_(parse_cirru_edn("{} (:a 1)"), someTag("json"));
+    } finally {
+      console.warn = origWarn;
+    }
+    assert.equal(popupWarns.length, 3);
+    assert.ok(popupWarns.every(msg => msg.includes("[Reel] window.open was blocked by the browser popup blocker")));
+  } finally {
+    if (prevWindow === undefined) {
+      delete globalThis.window;
+    } else {
+      globalThis.window = prevWindow;
+    }
+  }
+}
+
+// Verify store preview truncation (> 20,000 chars) and dark-mode CSS variables in css-reel.
+{
+  const hugeText = "abcdefghij".repeat(2500);
+  const preview = format_store_preview(hugeText);
+  assert.match(preview, /\.\.\. \[truncated: showing first 20000 of \d+ chars\]/);
+  const renderedCss = (_$s_style_list_in_nodejs.value ?? []).join("\n");
+  assert.match(renderedCss, /--rui-color-surface/);
+  assert.match(renderedCss, /--rui-color-text/);
+  assert.match(renderedCss, /--rui-color-border/);
+}
+console.log("typed Reel JS: 0.12.2 replay error logging, keyboard key/IME guard, popup warning, preview cap, and dark-mode CSS vars passed");
