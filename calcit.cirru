@@ -2122,7 +2122,7 @@
                       respo.core/>> (.states sandbox) :todolist
                       , String |
                   assert= | $ .get slot3
-              :tags $ #{} :native-only :unit
+              :tags $ #{} :unit
         'decode-control $ %{} 'CodeEntry
           :code $ quote $ defn decode-control (op)
             if (enum? op)
