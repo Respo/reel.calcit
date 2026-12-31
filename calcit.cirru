@@ -465,7 +465,7 @@
                     respo.core/create-keyed-element :div ({})
                       reel.util/map-indexed-dynamic params $ fn (idx item) (render-action-item idx item)
                 <> $ str action
-          :schema $ quote $ Fn T (-> respo.schema/Component) (:generics T) (:features :erased-cache :js-ffi :state) (:open :reflect)
+          :schema $ quote $ Fn T (-> respo.schema/Component) (:generics T) (:features :erased-cache :io :js-ffi :state) (:open :reflect)
         'comp-record-item $ %{} 'CodeEntry
           :doc "|接收展示入口已校验的历史 List；只在开放 action 的展示出口将缺失首项编码为原 nil。"
           :code $ quote $ defn comp-record-item (record pointed? idx on-control)
@@ -484,7 +484,7 @@
             Fn reel.typed/Control (-> Unit) (:features :io :state)
             -> respo.schema/Component
             :generics T
-            :features :js-ffi :state
+            :features :io :js-ffi :state
           :tests $ [] $ %{} 'TestEntry (:name |typed-record-and-mixed-action)
             :code $ quote $ let
                 ignore-control $ fn (_)
@@ -513,7 +513,7 @@
                   fn (idx record)
                     fn-type $ Fn Number respo.schema/StateValue
                       -> $ Tuple respo.schema/StateValue respo.schema/Component
-                      :features :erased-cache :js-ffi :state
+                      :features :erased-cache :io :js-ffi :state
                     let
                         checked-record $ match record
                           (List xs) xs
@@ -730,7 +730,7 @@
                     (fn? item) |:fn
                     (ref? item) |:ref
                     true |:data
-          :schema $ quote $ Fn Number T (-> respo.schema/ChildPair) (:generics T) (:open :decode)
+          :schema $ quote $ Fn Number T (-> respo.schema/ChildPair) (:generics T) (:features :io) (:open :decode)
         'shallow-data? $ %{} 'CodeEntry
           :code $ quote $ defn shallow-data? (item)
             match (respo.schema/state-value item)
@@ -811,7 +811,7 @@
           :schema $ quote $ Fn Bool
             Fn reel.typed/Control (-> Unit) (:features :io :state)
             -> respo.schema/Component
-            :features :js-ffi :state
+            :features :io :js-ffi :state
         'comp-reel $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-reel (states reel user-styles on-control)
             if
