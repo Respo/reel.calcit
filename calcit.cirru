@@ -2086,7 +2086,7 @@
                   assert=
                     reel.app.updater/Op :states ([] :todolist) |next
                     respo.hooks/build-states-op branch (.cursor slot-empty) |next
-              :tags $ #{} :unit
+              :tags $ #{} :js-only :unit
             %{} 'TestEntry (:name |hook-sandbox-state-slot)
               :code $ quote $ let
                   sandbox $ respo.hooks/make-hook-sandbox
