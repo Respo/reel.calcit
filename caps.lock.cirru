@@ -1,9 +1,9 @@
 
 {} (:schema-version |1)
   :modules $ {}
-    |Respo/respo.calcit $ {} (:commit |02a95a5ac37844c01ce6055387ced83eb5758f68)
+    |Respo/respo.calcit $ {} (:commit |6d05ef49159124712d258449cbcc00230da686ae)
       :ref-kind :tag
-      :reference |0.25.0
+      :reference |0.25.2
       :repository |Respo/respo.calcit
       :dependencies $ {} $ |calcit-lang/js-ffi |0.2.59
     |calcit-lang/js-ffi $ {} (:commit |b51b44bbd8c320181953c46af0f351b81ff14390)
